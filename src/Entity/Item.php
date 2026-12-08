@@ -79,7 +79,7 @@ abstract class Item extends Entity implements ItemInterface, FileInterface
    */
   #[ORM\Column(name: 'picto', type: 'string', length: 255, nullable: true)]
   #[AustralFile\UploadParameters(configName: 'graphic_items_picto', virtualNameField: 'pictoReelname')]
-  #[AustralFile\ImageSize]
+  #[AustralFile\ImageSize(widthMin: 1, heightMin: 1)]
   protected ?string $picto = null;
 
   /**

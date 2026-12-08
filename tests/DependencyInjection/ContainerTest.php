@@ -271,7 +271,7 @@ final class ContainerTest extends TestCase
     $uploads = self::loadExtension()->getParameter('austral_entity_file.uploads.graphic_items_bundle');
 
     self::assertIsArray($uploads);
-    self::assertSame('10M', $uploads['graphic_items_picto']['size']['max']);
+    self::assertSame('100M', $uploads['graphic_items_picto']['size']['max']);
     self::assertSame(['image/jpg', 'image/jpeg', 'image/png', 'image/gif', 'image/svg', 'image/svg+xml'], $uploads['graphic_items_picto']['mimeTypes']);
   }
 

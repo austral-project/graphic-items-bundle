@@ -89,4 +89,16 @@ interface ItemCategoryInterface
    * @return ItemCategoryInterface
    */
   public function setItems(Collection $items): ItemCategoryInterface;
+
+  /**
+   * @return int<1, max>
+   */
+  public function getPosition(): int;
+
+  /**
+   * @param int<1, max> $position
+   *
+   * @return $this
+   */
+  public function setPosition(int $position): self;
 }

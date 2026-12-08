@@ -67,11 +67,11 @@ abstract class ItemCategory extends Entity implements ItemCategoryInterface
   protected ?string $keyname = null;
 
   /**
-   * @var int|null
+   * @var int<1, max>
    */
   #[Gedmo\SortablePosition]
-  #[ORM\Column(name: 'position', type: 'integer', nullable: false)]
-  protected ?int $position = null;
+  #[ORM\Column(name: 'position', type: 'integer', nullable: false, options: ['default' => 1])]
+  protected int $position = 1;
 
   /**
    * ItemCategory constructor
@@ -174,23 +174,17 @@ abstract class ItemCategory extends Entity implements ItemCategoryInterface
   }
 
   /**
-   * getPosition
-   *
-   * @return int|null
+   * {@inheritDoc}
    */
-  public function getPosition(): ?int
+  public function getPosition(): int
   {
     return $this->position;
   }
 
   /**
-   * setPosition
-   *
-   * @param int|null $position
-   *
-   * @return ItemCategoryInterface
+   * {@inheritDoc}
    */
-  public function setPosition(?int $position): ItemCategoryInterface
+  public function setPosition(int $position): ItemCategoryInterface
   {
     $this->position = $position;
 
