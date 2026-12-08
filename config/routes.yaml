@@ -1,0 +1,17 @@
+# Routes of the pictos, imported by the application:
+#
+#   # config/routes/austral_graphic_items.yaml
+#   austral_graphic_items:
+#     resource: '@AustralGraphicItemsBundle/config/routes.yaml'
+#
+# The keyname of a picto contains its library: /graphic-items/icons/austral-picto/cog.svg. A library is never "." nor
+# "..", and the sources ignore the names of pictos that are not a segment (empty, ".", "..", with "/").
+austral_graphic_items_icon:
+  path:         /graphic-items/icons/{keyname}.svg
+  controller:   Austral\GraphicItemsBundle\Controller\GraphicItemsController::icon
+  requirements:
+    keyname:    '(?!\.\.?/)[^/]+/[^/]+'
+
+austral_graphic_items_icons:
+  path:         /graphic-items/icons.svg
+  controller:   Austral\GraphicItemsBundle\Controller\GraphicItemsController::icons

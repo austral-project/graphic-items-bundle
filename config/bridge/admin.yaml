@@ -1,0 +1,33 @@
+# Services of the bridge with admin-bundle, loaded only when AustralAdminBundle is enabled (AustralGraphicItemsExtension).
+services:
+
+  Austral\GraphicItemsBundle\Bridge\Admin\ItemCategoryAdmin:
+    arguments:
+      $authorizationChecker:  '@security.authorization_checker'
+    tags:
+      - { name: austral.admin }
+
+  Austral\GraphicItemsBundle\Bridge\Admin\ItemAdmin:
+    arguments:
+      $authorizationChecker:  '@security.authorization_checker'
+      $itemCategoryClass:     '%austral.entity.graphic_items.item_category.class%'
+    tags:
+      - { name: austral.admin }
+
+  # Modal of the selector of the pictos (page module graphic-items-picker)
+  Austral\GraphicItemsBundle\Bridge\Admin\GraphicItemPickerAdmin:
+    arguments:
+      $graphicItemManagement: '@Austral\GraphicItemsBundle\Services\GraphicItemManagement'
+      $twig:                  '@twig'
+    tags:
+      - { name: austral.admin }
+
+  # Selector of a picto of the field GraphicItemField (Twig component): the URL of the modal when the user has the
+  # role of the module graphic-items-picker
+  Austral\GraphicItemsBundle\Bridge\Admin\GraphicItemPicker:
+    arguments:
+      $urlGenerator:          '@router'
+      $moduleRegistry:        '@Austral\AdminBundle\Module\ModuleRegistry'
+      $moduleAccess:          '@Austral\AdminBundle\Security\ModuleAccess'
+    tags:
+      - { name: twig.component, key: 'Austral:GraphicItemPicker', template: '@AustralGraphicItems/components/graphic-item-picker/graphic-item-picker.html.twig', expose_public_props: true }

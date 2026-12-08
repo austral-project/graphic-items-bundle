@@ -1,0 +1,7 @@
+[
+  {"title": "Facebook", "hex": "0866FF", "source": "https://www.facebook.com"},
+  {"title": ".NET", "hex": "512BD4", "source": "https://dotnet.microsoft.com"},
+  {"title": "Brand With Slug", "slug": "customslug", "hex": "FF0000", "source": "https://austral.dev"},
+  {"title": "Without File", "hex": "000000", "source": "https://austral.dev"},
+  {"hex": "000000"}
+]

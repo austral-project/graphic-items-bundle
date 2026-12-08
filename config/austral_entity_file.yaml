@@ -1,0 +1,15 @@
+# Rule of the uploads of the custom pictos (Item::$picto), merged with the rules of the application by
+# entity-file-bundle (EntityFileCompiler): the application changes it in austral_entity_file.uploads.graphic_items_picto.
+parameters:
+
+  austral_entity_file.uploads.graphic_items_bundle:
+    graphic_items_picto:
+      size:
+        max: "10M"
+      mimeTypes:
+        - 'image/jpg'
+        - 'image/jpeg'
+        - 'image/png'
+        - 'image/gif'
+        - 'image/svg'
+        - 'image/svg+xml'

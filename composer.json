@@ -19,26 +19,58 @@
     ],
     "require": {
         "php": ">=8.4 <9.0",
+        "ext-dom": "*",
+        "ext-json": "*",
+        "ext-libxml": "*",
+        "austral/admin-bundle": "^4.0",
         "austral/contracts": "^4.0",
-        "austral/tools-bundle": "^4.0",
+        "austral/design-bundle": "^4.0",
         "austral/entity-bundle": "^4.0",
         "austral/entity-file-bundle": "^4.0",
-        "austral/http-bundle": "^4.0",
-        "austral/design-bundle": "^4.0",
+        "austral/form-bundle": "^4.0",
+        "austral/list-bundle": "^4.0",
+        "austral/tools-bundle": "^4.0",
+        "doctrine/collections": "^2.2 || ^3.1",
+        "doctrine/doctrine-bundle": "^3.2.2",
+        "doctrine/orm": "^3.7",
+        "gedmo/doctrine-extensions": "^3.0",
+        "ramsey/uuid": "^4.9.1",
         "simple-icons/simple-icons": "^15.16",
-        "symfony/config": "^7.4"
-    },
-    "config": {
-        "sort-packages": true
+        "symfony/cache-contracts": "^3.5",
+        "symfony/config": "^7.4",
+        "symfony/dependency-injection": "^7.4",
+        "symfony/form": "^7.4",
+        "symfony/framework-bundle": "^7.4",
+        "symfony/html-sanitizer": "^7.4",
+        "symfony/http-foundation": "^7.4",
+        "symfony/http-kernel": "^7.4",
+        "symfony/options-resolver": "^7.4",
+        "symfony/routing": "^7.4",
+        "symfony/security-core": "^7.4",
+        "symfony/service-contracts": "^3.5",
+        "symfony/string": "^7.4",
+        "symfony/twig-bundle": "^7.4",
+        "symfony/ux-twig-component": "^2.0",
+        "symfony/yaml": "^7.4",
+        "twig/twig": "^3.21"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.64",
         "phpstan/phpstan": "^2.0",
-        "phpstan/phpstan-symfony": "^2.0"
+        "phpstan/phpstan-symfony": "^2.0",
+        "phpunit/phpunit": "^11.5"
+    },
+    "config": {
+        "sort-packages": true
     },
     "autoload": {
         "psr-4": {
-            "Austral\\GraphicItemsBundle\\": ""
+            "Austral\\GraphicItemsBundle\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Austral\\GraphicItemsBundle\\Tests\\": "tests/"
         }
     },
     "minimum-stability": "dev",

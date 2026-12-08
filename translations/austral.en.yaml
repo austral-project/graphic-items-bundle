@@ -1,0 +1,52 @@
+# Translations of graphic-items-bundle (domain austral).
+pages:
+  names:
+    config:
+      singular:                                 Configuration
+      plural:                                   Configuration
+    configGraphicItem:
+      singular:                                 Graphic Item
+      plural:                                   Graphic Items
+    graphicItemsPicker:
+      singular:                                 "Graphic Items picker"
+      plural:                                   "Graphic Items picker"
+    configGraphicItemCategory:
+      singular:                                 Graphic Item Category
+      plural:                                   Graphic Items Category
+
+fieldset:
+  dev:
+    config:                                     Developer configuration
+
+fields:
+  category:
+    entitled:                                   Category
+  updated:
+    entitled:                                   Updated
+  picto:
+    entitled:                                   Picto
+  name:
+    entitled:                                   Name
+  keyname:
+    entitled:                                   Keyname
+  graphicItem:
+    entitled:                                   Picto
+  alt:
+    entitled:                                   Alternative text
+  reelname:
+    entitled:                                   File name
+
+graphic-item:
+  button:
+    choice:                                     Select picto
+  type:
+    austral-picto:                              Austral
+    simple-icon:                                Simple Icon
+    custom-picto:                               Custom
+  select:
+    type:                                       Select category
+    all:                                        All
+  search:
+    entitled:                                   Search
+  delete:
+    picto:                                      Delete picto

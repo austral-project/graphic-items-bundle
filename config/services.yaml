@@ -1,0 +1,89 @@
+services:
+
+  ##### Sources of the pictos: the lists of files are kept in cache.system (cleared by cache:clear). A library of
+  ##### austral_graphic_items.extend_libraries_picto is a LibraryPictoSource added by AustralGraphicItemsExtension
+  ##### (tag priority 100).
+  Austral\GraphicItemsBundle\Source\AustralPictoSource:
+    arguments:
+      $pictoParameters: '%austral_design.picto%'
+      $cache:           '@cache.system'
+    tags:
+      - { name: austral.graphic_items.picto_source, priority: 300 }
+      - { name: kernel.reset, method: reset }
+
+  Austral\GraphicItemsBundle\Source\SimpleIconsSource:
+    arguments:
+      $path:            '%kernel.project_dir%/vendor/simple-icons/simple-icons'
+      $cache:           '@cache.system'
+    tags:
+      - { name: austral.graphic_items.picto_source, priority: 200 }
+      - { name: kernel.reset, method: reset }
+
+  ##### Custom pictos of the database, read once by request (not cached)
+  Austral\GraphicItemsBundle\Source\CustomPictoSource:
+    arguments:
+      $items:           '@Austral\GraphicItemsBundle\EntityManager\ItemEntityManager'
+      $mapping:         '@austral.entity.mapping'
+    tags:
+      - { name: kernel.reset, method: reset }
+
+  ##### Management of the pictos
+  Austral\GraphicItemsBundle\Services\GraphicItemManagement:
+    arguments:
+      $sources:         !tagged_iterator austral.graphic_items.picto_source
+      $customSource:    '@Austral\GraphicItemsBundle\Source\CustomPictoSource'
+      $debug:           '@austral.tools.debug'
+      $cache:           '@cache.system'
+  austral.graphic_items.management:
+    alias:              Austral\GraphicItemsBundle\Services\GraphicItemManagement
+    public:             true
+
+  ##### Cleaning of the SVG of the custom pictos (symfony/html-sanitizer), the result in cache.system
+  Austral\GraphicItemsBundle\Sanitizer\SvgSanitizer:
+    arguments:
+      $cache:           '@cache.system'
+
+  ##### Rendering of a picto from PHP (the component Austral:GraphicItem)
+  Austral\GraphicItemsBundle\Services\GraphicItemRenderer:
+    arguments:
+      $componentRenderer: '@Symfony\UX\TwigComponent\ComponentRendererInterface'
+  austral.graphic_items.renderer:
+    alias:              Austral\GraphicItemsBundle\Services\GraphicItemRenderer
+    public:             true
+
+  ##### Twig component (symfony/ux-twig-component): declared only by its tag, as in design-bundle; the selector
+  ##### Austral:GraphicItemPicker is in the bridge of admin-bundle (bridge/admin.yaml)
+  Austral\GraphicItemsBundle\Twig\Components\GraphicItem\GraphicItem:
+    arguments:
+      $graphicItemManagement: '@Austral\GraphicItemsBundle\Services\GraphicItemManagement'
+      $urlGenerator:          '@router'
+      $svgSanitizer:          '@Austral\GraphicItemsBundle\Sanitizer\SvgSanitizer'
+    tags:
+      - { name: twig.component, key: 'Austral:GraphicItem', template: '@AustralGraphicItems/components/graphic-item/graphic-item.html.twig', expose_public_props: true }
+
+  ##### Controller of the routes of the pictos (public: the controller resolver reads it from the container)
+  Austral\GraphicItemsBundle\Controller\GraphicItemsController:
+    public: true
+    arguments:
+      $graphicItemManagement: '@Austral\GraphicItemsBundle\Services\GraphicItemManagement'
+    tags:
+      - { name: controller.service_arguments }
+
+  ##### Entity managers (public: the modules of the admin fetch them by name)
+  Austral\GraphicItemsBundle\EntityManager\ItemEntityManager:
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.graphic_items.item.class%'
+  austral.entity_manager.graphic_items.item:
+    alias:              Austral\GraphicItemsBundle\EntityManager\ItemEntityManager
+    public:             true
+
+  Austral\GraphicItemsBundle\EntityManager\ItemCategoryEntityManager:
+    arguments:
+      $doctrineEntityManager: '@doctrine.orm.entity_manager'
+      $eventDispatcher:       '@event_dispatcher'
+      $class:                 '%austral.entity.graphic_items.item_category.class%'
+  austral.entity_manager.graphic_items.item_category:
+    alias:              Austral\GraphicItemsBundle\EntityManager\ItemCategoryEntityManager
+    public:             true

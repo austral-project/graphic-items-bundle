@@ -1,0 +1,106 @@
+/*!
+ * This file is part of the Austral GraphicItems Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+// -------------------------------------------------------------------
+// Selector of a picto (Austral:GraphicItemPicker)
+// -------------------------------------------------------------------
+
+.graphic-item-picker {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+
+  .graphic-item-picker-preview {
+    display: flex;
+    align-items: center;
+    min-width: 2rem;
+    min-height: 2rem;
+
+    img {
+      width: 2rem;
+      height: 2rem;
+      object-fit: contain;
+    }
+  }
+
+  .graphic-item-picker-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+}
+
+.graphic-item-picker-modal {
+  .graphic-item-picker-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin: 1rem 0;
+  }
+
+  .graphic-item-picker-filter {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .graphic-item-picker-group {
+    margin-bottom: 1.5rem;
+  }
+
+  .graphic-item-picker-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+    gap: 0.5rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .graphic-item-picker-choice {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    width: 100%;
+    padding: 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 0.4rem;
+    background: transparent;
+    cursor: pointer;
+
+    img {
+      width: 2.4rem;
+      height: 2.4rem;
+      object-fit: contain;
+    }
+
+    .entitled {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 1.1rem;
+    }
+
+    &:hover,
+    &:focus-visible,
+    &[aria-pressed="true"] {
+      border-color: var(--section-neutral-dark);
+    }
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+}

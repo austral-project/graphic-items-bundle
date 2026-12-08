@@ -1,0 +1,7 @@
+{#- Austral:GraphicItem: an SVG in Austral:Picto of design-bundle, a custom picto that is not an SVG in an <img> -#}
+{%- set classes = ('graphic-item ' ~ (class ?? ''))|trim -%}
+{%- if this.svg is not null -%}
+  <twig:Austral:Picto name="{{ keyname }}" value="{{ this.svg }}" size="{{ size }}" theme="{{ theme }}" class="{{ classes }}"/>
+{%- elseif this.src is not null -%}
+  <img {{ attributes.defaults({src: this.src, alt: alt, class: classes ~ ' category-' ~ this.category}) }}>
+{%- endif -%}

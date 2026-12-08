@@ -1,0 +1,53 @@
+# Modules of graphic-items-bundle in admin-bundle, added before the configuration of the application
+# (AustralGraphicItemsExtension::prepend(), only when admin-bundle is enabled). The module "config" is a container
+# that other bundles can complete with their own children. The application changes or disables them in
+# config/packages/austral_admin.yaml:
+#
+#   austral_admin:
+#     modules:
+#       config:
+#         children:
+#           item: { enabled: false }
+#
+# The routes and the names of the 3.1 are kept. Roles: ROLE_CONFIG, ROLE_CONFIG_GRAPHIC_ITEM, ROLE_CONFIG_GRAPHIC_ITEM_CATEGORY_EDIT...
+austral_admin:
+  modules:
+    config:
+      name:                       Configuration
+      picto:                      austral-picto/cog
+      route:                      config
+      translate:                  female_c
+      navigation:
+        position:                 500
+      children:
+        item_category:
+          name:                   Graphic Items Category
+          picto:                  austral-picto/tag
+          pictoTile:              austral-picto/tag
+          route:                  graphic-item-category
+          class:                  Austral\GraphicItemsBundle\Bridge\Admin\ItemCategoryAdmin
+          entity_manager:         austral.entity_manager.graphic_items.item_category
+          translate:              male_c
+          sortable:               true
+        item:
+          name:                   Graphic Items
+          picto:                  austral-picto/square
+          pictoTile:              austral-picto/square
+          route:                  graphic-item
+          class:                  Austral\GraphicItemsBundle\Bridge\Admin\ItemAdmin
+          entity_manager:         austral.entity_manager.graphic_items.item
+          translate:              male_c
+    # Page module of the modal of the selector of the pictos (GraphicItemField), loaded on demand by the component
+    # graphic-item-picker: in the firewall of the admin, role ROLE_GRAPHIC_ITEMS_PICKER (to give to the groups that edit
+    # a field picto). Not in the navigation nor the dashboard. Its route must stay "graphic-items-picker"
+    # (GraphicItemPickerAdmin::MODULE_PATH).
+    graphic-items-picker:
+      name:                       Graphic Items picker
+      picto:                      austral-picto/activity
+      route:                      graphic-items-picker
+      class:                      Austral\GraphicItemsBundle\Bridge\Admin\GraphicItemPickerAdmin
+      translate:                  male_c
+      navigation:
+        enabled:                  false
+      actions:
+        index:                    pictos

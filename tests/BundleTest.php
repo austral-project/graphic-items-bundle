@@ -18,12 +18,17 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 
 /**
- * Smoke test: the bundle can be loaded. To be completed with real tests.
+ * Smoke test: the bundle can be loaded.
  */
 final class BundleTest extends TestCase
 {
-    public function testBundleCanBeInstantiated(): void
-    {
-        self::assertInstanceOf(BundleInterface::class, new AustralGraphicItemsBundle());
-    }
+  /**
+   * testBundleCanBeInstantiated
+   *
+   * @return void
+   */
+  public function testBundleCanBeInstantiated(): void
+  {
+    self::assertInstanceOf(BundleInterface::class, new AustralGraphicItemsBundle());
+  }
 }

@@ -1,0 +1,23 @@
+{#- Austral:GraphicItemPicker: the picto chosen and its buttons. The component graphic-item-picker
+ # (assets/components/graphic-item-picker) loads the shared modal of the pictos from "url" and writes the keyname
+ # chosen in the input. -#}
+{%- set options = {input: '#' ~ inputId, url: url, modal: modalId} -%}
+<div {{ attributes.defaults({class: 'graphic-item-picker'}) }} data-graphic-item-picker="{{ options|json_encode }}">
+  <span class="graphic-item-picker-preview" data-graphic-item-preview="">
+    {%- if value -%}
+      <twig:Austral:GraphicItem keyname="{{ value }}"/>
+    {%- endif -%}
+  </span>
+  <div class="graphic-item-picker-actions">
+    <twig:Austral:Button htmlTag="button" type="button" size="sm" entitled="{{ 'graphic-item.button.choice'|trans({}, 'austral') }}" disabled="{{ url is null }}" data-graphic-item-open="">
+      <twig:block name="picto">
+        <twig:Austral:Picto name="austral-picto/cog"/>
+      </twig:block>
+    </twig:Austral:Button>
+    <twig:Austral:Button htmlTag="button" type="button" size="sm" theme="ghost" color="tertiary" hideEntitled="{{ true }}" entitled="{{ 'graphic-item.delete.picto'|trans({}, 'austral') }}" title="{{ 'graphic-item.delete.picto'|trans({}, 'austral') }}" data-graphic-item-clear="">
+      <twig:block name="picto">
+        <twig:Austral:Picto name="austral-picto/trash"/>
+      </twig:block>
+    </twig:Austral:Button>
+  </div>
+</div>

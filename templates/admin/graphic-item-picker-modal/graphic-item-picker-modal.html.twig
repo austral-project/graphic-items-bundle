@@ -1,0 +1,37 @@
+{#- Shared modal of the selector of the pictos (GraphicItemPickerAdmin), loaded once by page by the component
+ # graphic-item-picker and added to the body -#}
+<twig:Austral:Modal modalId="{{ modalId }}" theme="right" classValue="graphic-item-picker-modal" data-graphic-item-picker-modal="">
+  <twig:block name="content">
+    <twig:Austral:Title htmlTag="h2" value="{{ 'graphic-item.button.choice'|trans({}, 'austral') }}"/>
+    <div class="graphic-item-picker-filters">
+      <label class="graphic-item-picker-filter">
+        <span class="entitled">{{ 'graphic-item.select.type'|trans({}, 'austral') }}</span>
+        <select data-graphic-item-category="">
+          <option value="">{{ 'graphic-item.select.all'|trans({}, 'austral') }}</option>
+          {%- for group in groups -%}
+            <option value="{{ group.key }}">{{ group.translateLabel ? group.label|trans({}, 'austral') : group.label }}</option>
+          {%- endfor -%}
+        </select>
+      </label>
+      <label class="graphic-item-picker-filter">
+        <span class="entitled">{{ 'graphic-item.search.entitled'|trans({}, 'austral') }}</span>
+        <input type="search" autocomplete="off" data-graphic-item-search="" data-modal-autofocus="">
+      </label>
+    </div>
+    {%- for group in groups -%}
+      <section class="graphic-item-picker-group" data-graphic-item-group="{{ group.key }}">
+        <twig:Austral:Title htmlTag="h3" value="{{ group.translateLabel ? group.label|trans({}, 'austral') : group.label }}"/>
+        <ul class="graphic-item-picker-list">
+          {%- for picto in group.pictos -%}
+            <li class="graphic-item-picker-item" data-graphic-item-search-value="{{ picto.searchValue|lower }}">
+              <button type="button" class="graphic-item-picker-choice" title="{{ picto.title }}" aria-pressed="false" data-graphic-item-value="{{ picto.keyname }}">
+                <img src="{{ path('austral_graphic_items_icon', {keyname: picto.keyname}) }}" alt="" loading="lazy" width="24" height="24">
+                <span class="entitled">{{ picto.title }}</span>
+              </button>
+            </li>
+          {%- endfor -%}
+        </ul>
+      </section>
+    {%- endfor -%}
+  </twig:block>
+</twig:Austral:Modal>
