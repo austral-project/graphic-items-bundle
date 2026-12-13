@@ -13,11 +13,8 @@ declare(strict_types=1);
 
 namespace Austral\GraphicItemsBundle\Twig\Components\GraphicItem;
 
-use Austral\GraphicItemsBundle\Model\Picto;
-use Austral\GraphicItemsBundle\Sanitizer\SvgSanitizer;
 use Austral\GraphicItemsBundle\Services\GraphicItemManagement;
-use Austral\GraphicItemsBundle\Source\CustomPictoSource;
-use Austral\ToolsBundle\AustralTools;
+use Austral\GraphicItemsBundle\Services\GraphicItemSvg;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\UX\TwigComponent\Attribute\PostMount;
@@ -33,8 +30,9 @@ use Symfony\UX\TwigComponent\Attribute\PreMount;
  *
  * The svg gets aria-hidden="true", the classes "picto-item-svg category-<library>" and, for Simple Icons, the color
  * of the brand in --color-default-picto (shown in every theme of Austral:Picto). The SVG of a custom picto is
- * cleaned (SvgSanitizer). Options: titleRemove (the title is removed, true by default) and idReplace (the ids of the
- * SVG get a random suffix, unique on the page, true by default).
+ * cleaned (SvgSanitizer); the markup of the SVG is built by GraphicItemSvg. Options: titleRemove (the title is
+ * removed, true by default) and idReplace (the ids of the SVG get a random suffix, unique on the page, true by
+ * default).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -95,12 +93,12 @@ final class GraphicItem
    *
    * @param GraphicItemManagement $graphicItemManagement
    * @param UrlGeneratorInterface $urlGenerator
-   * @param SvgSanitizer          $svgSanitizer
+   * @param GraphicItemSvg        $graphicItemSvg
    */
   public function __construct(
     private readonly GraphicItemManagement $graphicItemManagement,
     private readonly UrlGeneratorInterface $urlGenerator,
-    private readonly SvgSanitizer $svgSanitizer,
+    private readonly GraphicItemSvg $graphicItemSvg,
   ) {
   }
 
@@ -186,7 +184,7 @@ final class GraphicItem
     $this->category = $picto->getCategory();
     if ($picto->getIsSVG())
     {
-      $this->svg = $this->svg($picto);
+      $this->svg = $this->graphicItemSvg->render($picto, $this->titleRemove, $this->idReplace);
     }
     else
     {
@@ -194,84 +192,5 @@ final class GraphicItem
     }
 
     return $data;
-  }
-
-  /**
-   * svg
-   * The content of the file with the attributes of the picto, without title and with unique ids by default. A
-   * custom picto is cleaned first.
-   *
-   * @param Picto $picto
-   *
-   * @return string|null
-   */
-  private function svg(Picto $picto): ?string
-  {
-    $path = $picto->getPath();
-    if (null === $path)
-    {
-      return null;
-    }
-    if (CustomPictoSource::NAME === $picto->getCategory())
-    {
-      $content = $this->svgSanitizer->sanitizeFile($path);
-    }
-    else
-    {
-      $content = is_file($path) ? file_get_contents($path) : false;
-    }
-    if (!\is_string($content) || !str_contains($content, '<svg'))
-    {
-      return null;
-    }
-    // The XML declaration and the doctype are not allowed in HTML
-    $content = (string) preg_replace('/<\?xml\b.*?\?>|<!DOCTYPE\b[^>]*>/is', '', $content);
-
-    $attributes = [
-      'aria-hidden' => 'true',
-      'class' => 'picto-item-svg category-'.$picto->getCategory(),
-    ];
-    if (null !== $picto->getHexa() && '' !== $picto->getHexa())
-    {
-      // Color of the brand (as in 3.1), also given to --picto-svg-color: the theme of Austral:Picto colors the paths
-      // of the SVG with this variable, read on the svg before the one of the picto
-      $attributes['style'] = "--color-default-picto:#{$picto->getHexa()};--picto-svg-color:var(--color-default-picto)";
-    }
-    $svg = (string) preg_replace('/<svg\b/i', '<svg '.self::attributes($attributes), trim($content), 1);
-
-    if ($this->titleRemove)
-    {
-      $svg = (string) preg_replace('/<title\b[^>]*>.*?<\/title>/is', '', $svg);
-    }
-    if ($this->idReplace)
-    {
-      $suffix = AustralTools::random(4);
-      preg_match_all('/\sid="([^"]+)"/', $svg, $matches);
-      $svg = (string) preg_replace_callback('/(\sid=")([^"]+)"/', static fn (array $match): string => "{$match[1]}{$match[2]}-{$suffix}\"", $svg);
-      foreach (array_unique($matches[1]) as $id)
-      {
-        $svg = (string) preg_replace_callback('/#'.preg_quote($id, '/').'(?![\w-])/', static fn (): string => "#{$id}-{$suffix}", $svg);
-      }
-    }
-
-    return $svg;
-  }
-
-  /**
-   * attributes
-   *
-   * @param array<string, string> $attributes
-   *
-   * @return string The attributes, their values escaped
-   */
-  private static function attributes(array $attributes): string
-  {
-    $html = [];
-    foreach ($attributes as $name => $value)
-    {
-      $html[] = $name.'="'.htmlspecialchars($value, \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8').'"';
-    }
-
-    return implode(' ', $html);
   }
 }

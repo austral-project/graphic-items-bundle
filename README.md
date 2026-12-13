@@ -6,7 +6,7 @@
 [![Symfony](https://img.shields.io/badge/symfony-7.4-black)](https://symfony.com/releases/7.4)
 [![License](https://img.shields.io/github/license/austral-project/graphic-items-bundle)](LICENSE)
 
-The pictos of an Austral site, in one place: the pictos of design-bundle (`austral-picto`), the icons of [Simple Icons](https://simpleicons.org), the libraries of SVG files of the project and the custom pictos uploaded in the back office. A picto is named `<library>/<name>`, rendered by a Twig component and chosen in the admin with a selector.
+The pictos of an Austral site, in one place: the pictos of design-bundle (`austral-picto`), the icons of [Simple Icons](https://simpleicons.org), the libraries of SVG files of the project and the custom pictos uploaded in the back office. A picto is named `<library>/<name>`, rendered by a Twig component and chosen with the field of a picto of design-bundle (`Austral:Form:Fields:Picto`): the bundle feeds its selector and its preview by itself.
 
 > This bundle is part of [Austral](https://github.com/austral-project), a modular back office and CMS for Symfony.
 
@@ -16,7 +16,6 @@ The pictos of an Austral site, in one place: the pictos of design-bundle (`austr
 - Symfony 7.4
 - Doctrine ORM 3
 - austral/admin-bundle 4 (and the Austral bundles it needs)
-- Node.js and Webpack Encore to build the administration (see admin-bundle)
 
 ## Installation
 
@@ -33,7 +32,7 @@ return [
 ];
 ```
 
-Import the routes of the pictos (the selector of the admin uses them too):
+Import the routes of the pictos, without prefix (the selector of the field of a picto loads the JSON of the libraries from them):
 
 ```yaml
 # config/routes/austral_graphic_items.yaml
@@ -48,7 +47,7 @@ php bin/console doctrine:migrations:diff
 php bin/console doctrine:migrations:migrate
 ```
 
-Then rebuild the administration (`npm run build`): the script of the selector is added to it automatically (see [Build of the administration](#build-of-the-administration)).
+The JSON of the libraries (`/graphic-items/libraries/<library>.json`) need the role `ROLE_ADMIN_ACCESS`: cover them with a firewall that shares the security context of the admin (see [Pictos in the field of design-bundle](#pictos-in-the-field-of-design-bundle)). The bundle ships no script: the field and its selector are built with design-bundle.
 
 ## Configuration
 
@@ -123,11 +122,11 @@ $html = $this->graphicItemRenderer->render('simple-icons/facebook', ['size' => '
 use Austral\GraphicItemsBundle\Bridge\Form\GraphicItemField;
 use Austral\GraphicItemsBundle\Bridge\List\GraphicItemColumn;
 
-$mapper->add(GraphicItemField::create('picto'));   // form: the keyname in a hidden input, chosen with the selector
+$mapper->add(GraphicItemField::create('picto'));   // form: the field of a picto of design-bundle
 $mapper->add(new GraphicItemColumn('picto'));      // list: the picto of the value
 ```
 
-The selector (`Austral:GraphicItemPicker`) is rendered after the input of the field (option `after` of form-bundle); override `templates/bundles/AustralGraphicItemsBundle/form/graphic-item-field/graphic-item-field.html.twig` to change it.
+The field is the form type `GraphicItemType`: its widget is the field of a picto of design-bundle (`Austral:Form:Fields:Picto`: the hidden input of the keyname, the picto in its preview, the selector of the pictos), block `graphic_item_widget` of the form theme `@AustralGraphicItems/form/graphic-item-theme.html.twig`, added to `twig.form_themes` by the bundle when form-bundle is enabled; its row is a row `field-row-picker` of the form theme of design-bundle. Override the block in a form theme of the application to change it.
 
 ### Routes
 
@@ -135,12 +134,20 @@ The selector (`Austral:GraphicItemPicker`) is rendered after the input of the fi
 |-------|------|---|
 | `austral_graphic_items_icon` | `/graphic-items/icons/{keyname}.svg` | the file of a picto: `/graphic-items/icons/austral-picto/cog.svg` |
 | `austral_graphic_items_icons` | `/graphic-items/icons.svg` | the sprite of the pictos of files (not the custom pictos), a `<g id="<keyname>">` by picto |
+| `austral_graphic_items_library` | `/graphic-items/libraries/{library}.json` | a library for the selector of the field of a picto (`simple-icons`, a library of `extend_libraries_picto`, `custom`), role `ROLE_ADMIN_ACCESS` |
 
 ```twig
 <img src="{{ path('austral_graphic_items_icon', {keyname: 'austral-picto/cog'}) }}" alt="">
 ```
 
-The responses have `ETag` and `Last-Modified` (304 when the browser has the file) and `Access-Control-Allow-Origin: *`. The file of a picto is served with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` and `X-Content-Type-Options: nosniff`; an unknown picto gives a 404.
+The responses of `austral_graphic_items_icon` and `austral_graphic_items_icons` have `ETag` and `Last-Modified` (304 when the browser has the file) and `Access-Control-Allow-Origin: *`. The JSON of a library (`austral_graphic_items_library`, `GET` only) is private (`no-cache`), revalidated by its `ETag` (304), and needs the role `ROLE_ADMIN_ACCESS`; an unknown library gives a 404. The file of a picto is served with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` and `X-Content-Type-Options: nosniff`; an unknown picto gives a 404.
+
+### Pictos in the field of design-bundle
+
+The bundle feeds the field of a picto of design-bundle (`Austral:Form:Fields:Picto`) and `Austral:Picto`, nothing to configure:
+
+- **Selector.** The extension adds to `austral_design.picto.sources` the URL of the JSON of each library other than `austral-picto` (design-bundle has it): `/graphic-items/libraries/simple-icons.json`, `/graphic-items/libraries/<library>.json` for each library of `extend_libraries_picto`, `/graphic-items/libraries/custom.json`. The format is the one of `assets/svg/svg.json` of design-bundle: `{keyname, category, categoryEntitled, entitled, source | url}`; `source` is the SVG of the picto (the SVG of a custom picto is cleaned), `url` the route `austral_graphic_items_icon` of a custom picto that is not an SVG; the category of a custom picto is its category in the admin. The answers are private, revalidated by their `ETag` (304), a library of files is kept in `cache.system`. They need the role `ROLE_ADMIN_ACCESS`: the routes must be covered by a firewall that shares the security context of the admin (as `/thumbnail` and `/download` of entity-file-bundle); without it the access is refused. The URLs are those of the routes imported without prefix.
+- **Preview and `Austral:Picto`.** `Picto\GraphicItemsPictoProvider` (tag `austral.design.picto_provider`) gives to `Austral:Picto` the pictos that are not its files: the SVG of `simple-icons/<slug>` (with the color of the brand), of the libraries and of the custom pictos (cleaned), an `<img>` for a custom picto that is not an SVG.
 
 ## Administration
 
@@ -151,9 +158,8 @@ With [austral/admin-bundle](https://github.com/austral-project/admin-bundle), th
 | **Configuration** (container) | `config` | `ROLE_CONFIG` |
 | Graphic Items Category (sortable) | `config/graphic-item-category` | `ROLE_CONFIG_GRAPHIC_ITEM_CATEGORY`, `_EDIT`… |
 | Graphic Items (custom pictos) | `config/graphic-item` | `ROLE_CONFIG_GRAPHIC_ITEM`, `_EDIT`… |
-| Graphic Items picker (modal of the selector, not in the navigation) | `graphic-items-picker` | `ROLE_GRAPHIC_ITEMS_PICKER` |
 
-Give `ROLE_GRAPHIC_ITEMS_PICKER` to the groups that edit a field with a picto: without it, the "choose" button of the selector is disabled. `php bin/console austral:admin:roles` creates these roles. The key of a custom picto or of a category is in the collapsed fieldset "Developer configuration" (`devConfig`), shown to a root user (`ROLE_ROOT`) only, as in domain-bundle; without key, it gets its name as key when it is saved. The modules are changed or disabled in the configuration of admin-bundle:
+`php bin/console austral:admin:roles` creates these roles. The key of a custom picto or of a category is in the collapsed fieldset "Developer configuration" (`devConfig`), shown to a root user (`ROLE_ROOT`) only, as in domain-bundle; without key, it gets its name as key when it is saved. The modules are changed or disabled in the configuration of admin-bundle:
 
 ```yaml
 austral_admin:
@@ -162,12 +168,6 @@ austral_admin:
       children:
         item_category: { enabled: false }
 ```
-
-The modal of the selector is the template `@AustralGraphicItems/admin/graphic-item-picker-modal/graphic-item-picker-modal.html.twig`, loaded once by page when the selector is opened.
-
-### Build of the administration
-
-The script and the styles of the selector (`assets/components/graphic-item-picker/`) are built with the administration; no compiled file is shipped. The `encore.mjs` of the bundle is detected by the `encore.mjs` of admin-bundle (`vendor/austral/*/encore.mjs`), which adds its files to the entry `austral-admin`: nothing to add to `webpack.config.mjs`, run `npm run build` after the installation. To leave it out, give the option `bundles` to `configureAustralAdmin()` (see admin-bundle).
 
 ## Documentation
 

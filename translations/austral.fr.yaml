@@ -7,9 +7,6 @@ pages:
     configGraphicItem:
       singular:                                 Élément graphique
       plural:                                   Éléments graphiques
-    graphicItemsPicker:
-      singular:                                 "Sélecteur d'éléments graphiques"
-      plural:                                   "Sélecteur d'éléments graphiques"
     configGraphicItemCategory:
       singular:                                 Catégorie d'élément graphique
       plural:                                   Catégories d'élément graphique
@@ -37,16 +34,9 @@ fields:
     entitled:                                   Nom du fichier
 
 graphic-item:
-  button:
-    choice:                                     Sélectionner un picto
   type:
     austral-picto:                              Austral
     simple-icon:                                Simple Icon
     custom-picto:                               Personnalisées
   select:
-    type:                                       Sélecteur de catégorie
     all:                                        Toutes
-  search:
-    entitled:                                   Rechercher
-  delete:
-    picto:                                      Supprimer le picto

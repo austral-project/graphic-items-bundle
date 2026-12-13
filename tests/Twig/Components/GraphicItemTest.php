@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Austral\GraphicItemsBundle\Tests\Twig\Components;
 
+use Austral\GraphicItemsBundle\Services\GraphicItemSvg;
 use Austral\GraphicItemsBundle\Tests\Fixtures\GraphicItemsKit;
 use Austral\GraphicItemsBundle\Twig\Components\GraphicItem\GraphicItem;
 use PHPUnit\Framework\TestCase;
@@ -260,6 +261,6 @@ final class GraphicItemTest extends TestCase
       return '/graphic-items/icons/'.$parameters['keyname'].'.svg';
     });
 
-    return new GraphicItem($this->kit->management(), $urlGenerator, $this->kit->svgSanitizer());
+    return new GraphicItem($this->kit->management(), $urlGenerator, new GraphicItemSvg($this->kit->svgSanitizer()));
   }
 }

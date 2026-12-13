@@ -1,0 +1,18 @@
+{#
+ # This file is part of the Austral GraphicItems Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # For the full copyright and license information, please view the LICENSE
+ # file that was distributed with this source code.
+ #}
+{#
+ # Form theme of the graphic items, added to twig.form_themes by AustralGraphicItemsExtension: the widget of
+ # GraphicItemType (GraphicItemField) is the field Austral:Form:Fields:Picto of design-bundle, with the hidden input of
+ # the keyname; its selector shows the libraries of the bundle (JSON of austral_design.picto.sources) and its preview
+ # the picto (Austral:Picto and the provider of the bundle). Its row is the row of the form theme of the application
+ # (design-bundle: a row of type picker).
+ #}
+{%- block graphic_item_widget -%}
+  <twig:Austral:Form:Fields:Picto id="{{ id }}" name="{{ full_name }}" value="{{ value }}" disabled="{{ disabled }}" inputAttr="{{ attr }}"/>
+{%- endblock graphic_item_widget -%}

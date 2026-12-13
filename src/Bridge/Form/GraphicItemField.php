@@ -14,14 +14,13 @@ declare(strict_types=1);
 namespace Austral\GraphicItemsBundle\Bridge\Form;
 
 use Austral\FormBundle\Field\Field;
-use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
  * Austral Graphic Item Field.
  *
- * A picto of the graphic items (its keyname, <library>/<name>) in a hidden input, chosen with the selector
- * Austral:GraphicItemPicker rendered after the input (option "after" of form-bundle).
+ * A picto of the graphic items (its keyname, <library>/<name>), chosen with the selector Austral:GraphicItemPicker:
+ * the form type GraphicItemType, rendered by the form theme of the bundle in a row of the design system.
  *
  *   $mapper->add(GraphicItemField::create('picto'));
  *
@@ -30,14 +29,9 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 final class GraphicItemField extends Field
 {
   /**
-   * Template of the selector, rendered after the input.
-   */
-  public const string TEMPLATE = '@AustralGraphicItems/form/graphic-item-field/graphic-item-field.html.twig';
-
-  /**
    * @var class-string|null
    */
-  protected ?string $symfonyType = HiddenType::class;
+  protected ?string $symfonyType = GraphicItemType::class;
 
   /**
    * create
@@ -59,6 +53,5 @@ final class GraphicItemField extends Field
   {
     parent::configureOptions($resolver);
     $resolver->setDefault('attr', ['autocomplete' => 'off']);
-    $resolver->setDefault('after', ['template' => self::TEMPLATE]);
   }
 }

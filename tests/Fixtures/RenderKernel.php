@@ -13,12 +13,9 @@ declare(strict_types=1);
 
 namespace Austral\GraphicItemsBundle\Tests\Fixtures;
 
-use Austral\AdminBundle\Module\ModuleRegistry;
-use Austral\AdminBundle\Security\ModuleAccess;
 use Austral\DesignBundle\AustralDesignBundle;
 use Austral\EntityBundle\AustralEntityBundle;
 use Austral\GraphicItemsBundle\AustralGraphicItemsBundle;
-use Austral\GraphicItemsBundle\Bridge\Admin\GraphicItemPickerAdmin;
 use Austral\GraphicItemsBundle\Source\CustomPictoSource;
 use Austral\GraphicItemsBundle\Tests\Fixtures\Entity\Item;
 use Austral\GraphicItemsBundle\Tests\Fixtures\Entity\ItemCategory;
@@ -40,10 +37,10 @@ use Symfony\UX\TwigComponent\TwigComponentBundle;
 /**
  * A kernel of the rendering of the pictos: the components of the bundle with Austral:Picto of design-bundle, the
  * pictos of tests/Fixtures (the folder of the project of austral_design.picto, a library) and the routes of the
- * bundle. The selector Austral:GraphicItemPicker of the bridge of admin-bundle (config/bridge/admin.yaml) is added
- * with the services of admin-bundle that it uses: the module graphic-items-picker, its route and the roles of the
- * user (RoleChecker, empty by default). The files of the custom pictos are the ones of tests/Fixtures/uploads
- * (PictoFileMapping).
+ * bundle; the roles of the user (RoleChecker, empty by default) are the authorization checker. The files of the custom
+ * pictos are the ones of tests/Fixtures/uploads (PictoFileMapping). The forms, with the bridge of form-bundle
+ * (config/bridge/form.yaml: GraphicItemType), render the field of a picto with the form themes of design-bundle and of
+ * the bundle.
  */
 final class RenderKernel extends Kernel implements CompilerPassInterface
 {
@@ -108,6 +105,8 @@ final class RenderKernel extends Kernel implements CompilerPassInterface
         'translator' => ['default_path' => '%kernel.project_dir%/translations', 'fallbacks' => ['en']],
         'default_locale' => 'en',
         'router' => ['utf8' => true],
+        'form' => true,
+        'csrf_protection' => false,
       ]);
       $container->loadFromExtension('twig', ['strict_variables' => true]);
       $container->loadFromExtension('twig_component', ['anonymous_template_directory' => 'components/']);
@@ -128,27 +127,17 @@ final class RenderKernel extends Kernel implements CompilerPassInterface
       // The critical errors only on the output of the tests
       $container->register('logger', Logger::class)->setArguments([LogLevel::CRITICAL, 'php://stderr']);
 
-      // The services of admin-bundle used by the selector
+      // The roles of the user (the JSON of the libraries needs the access to the admin)
       $container->register(RoleChecker::class, RoleChecker::class)->setPublic(true);
-      $container->register(ModuleRegistry::class, ModuleRegistry::class)->setArguments([[
-        GraphicItemPickerAdmin::MODULE_PATH => [
-          'key' => GraphicItemPickerAdmin::MODULE_PATH,
-          'path' => GraphicItemPickerAdmin::MODULE_PATH,
-          'route' => GraphicItemPickerAdmin::MODULE_PATH,
-          'admin' => GraphicItemPickerAdmin::class,
-          'navigation' => ['enabled' => false],
-          'actions' => ['index' => 'pictos'],
-        ],
-      ]]);
-      $container->register(ModuleAccess::class, ModuleAccess::class)
-        ->setArguments([new Reference(RoleChecker::class), new Reference(ModuleRegistry::class)]);
+      $container->setAlias('security.authorization_checker', RoleChecker::class);
     });
-    $loader->load(\dirname(__DIR__, 2).'/config/bridge/admin.yaml');
+    $loader->load(\dirname(__DIR__, 2).'/config/bridge/form.yaml');
   }
 
   /**
    * process
-   * The custom pictos read their files in tests/Fixtures/uploads, without entity-file-bundle.
+   * The custom pictos read their files in tests/Fixtures/uploads, without entity-file-bundle. The form factory, a
+   * private service, is public for the tests of the field.
    *
    * @param ContainerBuilder $container
    *
@@ -158,6 +147,10 @@ final class RenderKernel extends Kernel implements CompilerPassInterface
   {
     $container->register(PictoFileMapping::class, PictoFileMapping::class);
     $container->getDefinition(CustomPictoSource::class)->setArgument('$mapping', new Reference(PictoFileMapping::class));
+    if ($container->hasDefinition('form.factory'))
+    {
+      $container->getDefinition('form.factory')->setPublic(true);
+    }
   }
 
   /**
@@ -170,7 +163,5 @@ final class RenderKernel extends Kernel implements CompilerPassInterface
   protected function configureRoutes(RoutingConfigurator $routes): void
   {
     $routes->import(\dirname(__DIR__, 2).'/config/routes.yaml');
-    // Route of the page module of the modal (austral_admin.module.<path>.list of admin-bundle)
-    $routes->add('austral_admin.module.'.GraphicItemPickerAdmin::MODULE_PATH.'.list', '/admin/'.GraphicItemPickerAdmin::MODULE_PATH);
   }
 }

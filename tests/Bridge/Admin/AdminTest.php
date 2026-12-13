@@ -15,25 +15,18 @@ namespace Austral\GraphicItemsBundle\Tests\Bridge\Admin;
 
 use Austral\AdminBundle\Event\AdminEvents;
 use Austral\AdminBundle\Event\FormAdminEvent;
-use Austral\AdminBundle\Event\PageAdminEvent;
 use Austral\FormBundle\Mapper\FormMapper;
-use Austral\GraphicItemsBundle\Bridge\Admin\GraphicItemPickerAdmin;
 use Austral\GraphicItemsBundle\Bridge\Admin\ItemAdmin;
 use Austral\GraphicItemsBundle\Bridge\Admin\ItemCategoryAdmin;
 use Austral\GraphicItemsBundle\Tests\Fixtures\Entity\Item;
 use Austral\GraphicItemsBundle\Tests\Fixtures\Entity\ItemCategory;
-use Austral\GraphicItemsBundle\Tests\Fixtures\GraphicItemsKit;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
-use Twig\Environment;
-use Twig\Loader\ArrayLoader;
 
 /**
  * The modules of the admin: the keyname of an item or a category is its name when it is saved without one, and is
- * shown to a root user only, in the fieldset devConfig (as in domain-bundle); the page module of the modal of the
- * selector answers the JSON of the Modal of design-bundle.
+ * shown to a root user only, in the fieldset devConfig (as in domain-bundle).
  */
 final class AdminTest extends TestCase
 {
@@ -110,31 +103,6 @@ final class AdminTest extends TestCase
     self::assertSame(['keyname'], $fieldset->getFieldNames());
     self::assertSame($isRoot, $mapper->getFields()['keyname']->isVisible());
     self::assertNotContains('keyname', $mapper->getFieldset('generalInformation')?->getFieldNames() ?? []);
-  }
-
-  public function testTheModalOfTheSelectorIsTheJsonOfTheModalOfDesignBundle(): void
-  {
-    $twig = new Environment(new ArrayLoader([
-      GraphicItemPickerAdmin::TEMPLATE => '{{ modalId }}:{% for group in groups %}{{ group.key }}={{ group.pictos|length }};{% endfor %}',
-    ]), ['strict_variables' => true]);
-    $admin = new GraphicItemPickerAdmin(new GraphicItemsKit()->management(), $twig);
-    $event = new \ReflectionClass(PageAdminEvent::class)->newInstanceWithoutConstructor();
-
-    $admin->callAction('pictos', $event);
-
-    $response = $event->getResponse();
-    self::assertInstanceOf(JsonResponse::class, $response);
-    $data = json_decode((string) $response->getContent(), true);
-    self::assertIsArray($data);
-    self::assertSame('success', $data['status']);
-    self::assertSame('graphic-item-picker:austral-picto=2;simple-icons=3;my-icons=3;', $data['templateHtml']);
-  }
-
-  public function testTheTemplateOfTheModalExists(): void
-  {
-    self::assertSame('graphic-items-picker', GraphicItemPickerAdmin::MODULE_PATH);
-    self::assertFileExists(__DIR__.'/../../../templates/admin/graphic-item-picker-modal/graphic-item-picker-modal.html.twig');
-    self::assertStringStartsWith('@AustralGraphicItems/admin/graphic-item-picker-modal/', GraphicItemPickerAdmin::TEMPLATE);
   }
 
   /**

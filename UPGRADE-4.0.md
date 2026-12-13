@@ -189,7 +189,7 @@ The templates of the bundle are in the Twig namespace `@AustralGraphicItems` and
 | `Services\CustomPicto` | `Source\CustomPictoSource` (final) |
 | `TwigExtension\GraphicItemTwig` | removed: `Twig\Components\GraphicItem\GraphicItem` (`Austral:GraphicItem`) and `Services\GraphicItemRenderer` |
 | `Configuration\GraphicItemsConfiguration` | removed: the configuration is the parameter `austral_graphic_items.extend_libraries_picto` |
-| `Listener\FormListener` | removed: `GraphicItemField` renders its selector itself |
+| `Listener\FormListener` | removed: `GraphicItemField` renders the field of a picto of design-bundle |
 | `DependencyInjection\Compiler\DoctrineResolveTargetEntityPass` | removed: `resolve_target_entities` is added by `prepend()` of the extension |
 
 ```bash
@@ -257,23 +257,43 @@ A file that is not valid XML is ignored.
 
 #### `GraphicItemField`
 
-`GraphicItemField` extends `Austral\FormBundle\Field\Field` of form-bundle 4 (`Field\Base\Field` in 3.1): `create(string $name, array $options = [])`. The selector is rendered after the hidden input by the option `after` (template `@AustralGraphicItems/form/graphic-item-field/graphic-item-field.html.twig`). The option `template` is no longer set by the field (`template.path` was `graphic-item-field.html.twig`).
+`GraphicItemField` extends `Austral\FormBundle\Field\Field` of form-bundle 4 (`Field\Base\Field` in 3.1): `create(string $name, array $options = [])`. Its form type is `GraphicItemType` (block prefix `graphic_item`): the field of a picto of design-bundle, `Austral:Form:Fields:Picto`, is its widget (block `graphic_item_widget` of the form theme `@AustralGraphicItems/form/graphic-item-theme.html.twig`, added to `twig.form_themes` by the bundle with form-bundle), in a row `field-row-picker` of the form theme of design-bundle. The option `template` is no longer set by the field (`template.path` was `graphic-item-field.html.twig`), the template `form/graphic-item-field/graphic-item-field.html.twig` is removed.
 
-> **Warning:** an option `template` given to the field in 3.1 is no longer the template of the selector. To change the selector, override `templates/bundles/AustralGraphicItemsBundle/form/graphic-item-field/graphic-item-field.html.twig` or give the option `after`.
+> **Warning:** an option `template` given to the field in 3.1 is no longer the template of the selector. To change the field, override the block `graphic_item_widget` in a form theme of the application (`twig.form_themes`, after the theme of the bundle).
 
 #### Selector of the admin: popin `graphicItems` replaced
 
-In 3.1, `FormListener` added to the form a popin `graphicItems` of admin-bundle and a button for each `GraphicItemField`. In 4.0, the field renders the component `Austral:GraphicItemPicker` (preview, buttons "choose" and "delete"); the modal of the pictos is shared by the page and loaded on demand from the page module `graphic-items-picker` (route `austral_admin.module.graphic-items-picker.list`, `GraphicItemPickerAdmin`), which returns `{status, templateHtml}`.
+In 3.1, `FormListener` added to the form a popin `graphicItems` of admin-bundle and a button for each `GraphicItemField`. In 4.0, the field is the field of a picto of design-bundle (`Austral:Form:Fields:Picto`): a box that opens the selector of the pictos shared by the page (libraries, search, "Delete the picto"), built by design-bundle from its library `austral-picto` and the JSON of the libraries of the bundle (`/graphic-items/libraries/<library>.json`, added to `austral_design.picto.sources` by the bundle); the preview is rendered by `Austral:Picto` with the provider of the bundle (`GraphicItemsPictoProvider`). The bundle ships no script.
 
-The module needs the role `ROLE_GRAPHIC_ITEMS_PICKER`: give it to the groups that edit a field with a picto, otherwise the "choose" button is disabled. Create the role with:
+The JSON of the libraries need the role `ROLE_ADMIN_ACCESS`: import the routes of the bundle without prefix and cover `/graphic-items/libraries/` with a firewall that shares the security context of the admin (as `/thumbnail` and `/download` of entity-file-bundle):
 
-```bash
-php bin/console austral:admin:roles
+```yaml
+# config/packages/security.yaml
+security:
+    firewalls:
+        austral_admin:
+            pattern:    ^%austral_admin.path%
+            context:    austral
+            # ...
+        main:
+            pattern:    ^/              # covers /graphic-items/libraries/
+            context:    austral
 ```
 
-> **Warning:** an override of the popin `graphicItems` of 3.1 is no longer used. The modal is the template `@AustralGraphicItems/admin/graphic-item-picker-modal/graphic-item-picker-modal.html.twig`, the selector the template `@AustralGraphicItems/components/graphic-item-picker/graphic-item-picker.html.twig`.
+> **Warning:** an override of the popin `graphicItems` of 3.1 is no longer used.
 
-The script of the selector is built with the administration: see [Build of the administration](#build-of-the-administration).
+#### From an earlier 4.x-dev: the picker of the bundle removed
+
+An earlier 4.x-dev had its own selector. It is removed, replaced by the field of a picto of design-bundle:
+
+| Earlier 4.x-dev | 4.0 |
+|-----------------|-----|
+| `<twig:Austral:GraphicItemPicker …/>` | `<twig:Austral:Form:Fields:Picto id="…" name="…" value="{{ keyname }}"/>` of design-bundle |
+| page module `graphic-items-picker` (`GraphicItemPickerAdmin`), role `ROLE_GRAPHIC_ITEMS_PICKER` | removed: the JSON of the libraries need `ROLE_ADMIN_ACCESS` |
+| `GraphicItemField`: hidden input and option `after` (the selector) | form type `GraphicItemType`, block `graphic_item_widget` |
+| `assets/admin.js`, `assets/components/graphic-item-picker/`, `encore.mjs` | removed: the bundle ships no script |
+
+The role `ROLE_GRAPHIC_ITEMS_PICKER` is no longer used: remove it from the groups of the admin if it was created.
 
 ### Entities
 
@@ -389,8 +409,6 @@ The modules are added to admin-bundle by `prepend()` (`src/Bridge/Admin/austral_
 
 > **Warning:** the parameters of 3.1 are no longer read, and no error is raised: a module disabled or an Admin class changed by a parameter comes back to the default of the bundle.
 
-The page module `graphic-items-picker` (selector of the pictos) is added too, outside the navigation.
-
 #### XML namespace
 
 The XML namespace of the bundle configuration is `https://austral.dev/schema/dic/austral_graphic_items` (`https://austral.app/...` in 3.1).
@@ -427,10 +445,4 @@ The data of Simple Icons are read from `data/simple-icons.json` of simple-icons/
 
 ### Build of the administration
 
-The selector of the pictos has a script and styles (`assets/components/graphic-item-picker/`); no compiled file is shipped. They are added to the entry `austral-admin` of the build of the administration by the `encore.mjs` of admin-bundle, which detects the `encore.mjs` of the Austral bundles installed in `vendor/austral/`: nothing to add to `webpack.config.mjs`. Rebuild the administration after the upgrade:
-
-```bash
-npm run build
-```
-
-The `encore.mjs` of graphic-items-bundle returns `{admin: [<path of assets/admin.js>]}`. To build the administration without it, list the bundles to include in the option `bundles` of `configureAustralAdmin()` (see the README of admin-bundle).
+The bundle ships no script nor styles: the field of a picto and its selector are in design-bundle, built with the administration (`npm run build`).

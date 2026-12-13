@@ -13,10 +13,9 @@ declare(strict_types=1);
 
 namespace Austral\GraphicItemsBundle\Tests\Twig;
 
-use Austral\GraphicItemsBundle\Bridge\Admin\GraphicItemPickerAdmin;
+use Austral\GraphicItemsBundle\Controller\PictoLibraryController;
 use Austral\GraphicItemsBundle\Services\GraphicItemManagement;
 use Austral\GraphicItemsBundle\Services\GraphicItemRenderer;
-use Austral\GraphicItemsBundle\Source\CustomPictoSource;
 use Austral\GraphicItemsBundle\Tests\Fixtures\Entity\Item;
 use Austral\GraphicItemsBundle\Tests\Fixtures\RenderKernel;
 use Austral\GraphicItemsBundle\Tests\Fixtures\RoleChecker;
@@ -25,11 +24,13 @@ use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Twig\Environment;
 
 /**
  * The pictos rendered by Twig in a kernel: Austral:GraphicItem in Austral:Picto of design-bundle, the service of
- * rendering from PHP, the cell of the lists and the routes of the pictos.
+ * rendering from PHP, the cell of the lists and the routes of the pictos; the pictos of the bundle in Austral:Picto
+ * (provider) and in the selector of the field Austral:Form:Fields:Picto (JSON of the libraries).
  */
 final class RenderTest extends KernelTestCase
 {
@@ -131,64 +132,149 @@ final class RenderTest extends KernelTestCase
   }
 
   /**
-   * The modal of the selector with the groups of the sources of files (the custom pictos have their own test).
-   */
-  public function testTheModalOfTheSelector(): void
-  {
-    $management = self::getContainer()->get('austral.graphic_items.management');
-    self::assertInstanceOf(GraphicItemManagement::class, $management);
-    $groups = [];
-    foreach ($management->getSources() as $name => $source)
-    {
-      if (CustomPictoSource::NAME !== $name)
-      {
-        array_push($groups, ...$source->groups());
-      }
-    }
-    $twig = self::getContainer()->get('twig');
-    self::assertInstanceOf(Environment::class, $twig);
-
-    $html = $twig->render(GraphicItemPickerAdmin::TEMPLATE, ['modalId' => GraphicItemPickerAdmin::MODAL_ID, 'groups' => $groups]);
-
-    self::assertStringContainsString('graphic-item-picker-modal', $html);
-    self::assertStringContainsString('<option value="austral-picto">Austral</option>', $html, 'The label of the group is translated.');
-    self::assertStringContainsString('<option value="simple-icons">Simple Icon</option>', $html);
-    self::assertStringContainsString('<option value="icons">icons</option>', $html, 'The name of a library is not translated.');
-    self::assertStringContainsString('data-graphic-item-value="austral-picto/cog"', $html);
-    self::assertStringContainsString('src="/graphic-items/icons/austral-picto/cog.svg"', $html);
-    self::assertStringContainsString('src="/graphic-items/icons/icons/star.svg"', $html);
-    self::assertStringContainsString('data-graphic-item-search-value="dotnet .net"', $html);
-  }
-
-  public function testTheSelectorOfAField(): void
-  {
-    $this->roles()->roles = ['ROLE_GRAPHIC_ITEMS_PICKER'];
-    $html = $this->render('<twig:Austral:GraphicItemPicker inputId="item_picto" value="austral-picto/cog"/>');
-
-    self::assertStringContainsString('data-graphic-item-picker="', $html);
-    self::assertStringContainsString('&quot;url&quot;:&quot;\\/admin\\/graphic-items-picker&quot;', $html);
-    self::assertDoesNotMatchRegularExpression('/<button[^>]*data-graphic-item-open[^>]*disabled|<button[^>]*disabled[^>]*data-graphic-item-open/', $html);
-    self::assertStringContainsString('&quot;input&quot;:&quot;#item_picto&quot;', $html);
-    self::assertStringContainsString('&quot;modal&quot;:&quot;graphic-item-picker&quot;', $html);
-    self::assertStringContainsString('category-austral-picto', $html, 'The picto chosen is shown.');
-    self::assertStringContainsString('Select picto', $html);
-    self::assertStringContainsString('Delete picto', $html);
-  }
-
-  /**
-   * testTheButtonChooseIsDisabledWithoutTheRole
-   * Without the role of the module graphic-items-picker, the modal cannot be loaded.
+   * testThePictosOfTheBundleInAustralPicto
+   * Austral:Picto of design-bundle (the preview of the field of a picto) asks the provider of the bundle after its
+   * files: the SVG of the libraries with their category and the color of the brand, a custom picto cleaned, an image
+   * for a custom picto that is not an SVG.
    *
    * @return void
    */
-  public function testTheButtonChooseIsDisabledWithoutTheRole(): void
+  public function testThePictosOfTheBundleInAustralPicto(): void
   {
-    $this->roles()->roles = ['ROLE_ADMIN_ACCESS'];
-    $html = $this->render('<twig:Austral:GraphicItemPicker inputId="item_picto"/>');
+    $this->customPictos(['malicious' => 'malicious.svg', 'logo' => 'logo.png']);
 
-    self::assertStringContainsString('&quot;url&quot;:null', $html);
-    self::assertMatchesRegularExpression('/<button[^>]*data-graphic-item-open[^>]*disabled|<button[^>]*disabled[^>]*data-graphic-item-open/', $html);
-    self::assertDoesNotMatchRegularExpression('/<button[^>]*data-graphic-item-clear[^>]*disabled|<button[^>]*disabled[^>]*data-graphic-item-clear/', $html, 'The picto can still be removed.');
+    self::assertMatchesRegularExpression('/<span\s+class="picto fill size-md"[^>]*>\s*<svg aria-hidden="true" class="picto-item-svg category-simple-icons" style="--color-default-picto:#[0-9A-F]{6};/', $this->render('<twig:Austral:Picto name="simple-icons/github" theme="fill"/>'));
+    self::assertStringContainsString('class="picto-item-svg category-icons"', $this->render('<twig:Austral:Picto name="icons/star"/>'));
+    $html = $this->render('<twig:Austral:Picto name="custom/malicious"/>');
+    self::assertStringContainsString('<svg aria-hidden="true" class="picto-item-svg category-custom"', $html);
+    self::assertStringNotContainsStringIgnoringCase('<script', $html);
+    self::assertMatchesRegularExpression('#<img src="/graphic-items/icons/custom/logo\.svg" alt="" class="graphic-item category-custom">#', $this->render('<twig:Austral:Picto name="custom/logo"/>'));
+    self::assertStringContainsString('Project cog', $this->render('<twig:Austral:Picto name="austral-picto/cog"/>'), 'austral-picto: the files of design-bundle and of the project.');
+  }
+
+  /**
+   * testTheFieldOfAPictoShowsTheLibrariesOfTheBundle
+   * The selector of the field of design-bundle loads the JSON of the libraries of the bundle (prepend of the
+   * extension).
+   *
+   * @return void
+   */
+  public function testTheFieldOfAPictoShowsTheLibrariesOfTheBundle(): void
+  {
+    $html = $this->render('<twig:Austral:Form:Fields:Picto id="item_picto" name="item[picto]" value="simple-icons/github"/>');
+
+    self::assertMatchesRegularExpression('/<div[^>]*class="picker appearance-box picto-field"[^>]*data-picto-field=""/', $html);
+    self::assertStringContainsString('category-simple-icons', $html, 'The picto chosen is shown.');
+    self::assertStringContainsString('&quot;sources&quot;:[&quot;\/graphic-items\/libraries\/simple-icons.json&quot;,&quot;\/graphic-items\/libraries\/icons.json&quot;,&quot;\/graphic-items\/libraries\/custom.json&quot;]', $html);
+  }
+
+  /**
+   * testTheJsonOfALibrary
+   *
+   * @return void
+   */
+  public function testTheJsonOfALibrary(): void
+  {
+    $kernel = self::bootKernel();
+    $this->roles()->roles = [PictoLibraryController::ROLE];
+
+    $response = $kernel->handle(Request::create('/graphic-items/libraries/simple-icons.json'));
+
+    self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+    self::assertSame('application/json', $response->headers->get('Content-Type'));
+    self::assertTrue($response->headers->hasCacheControlDirective('private'));
+    self::assertTrue($response->headers->hasCacheControlDirective('no-cache'), 'Revalidated by its ETag.');
+    $pictos = json_decode((string) $response->getContent(), true);
+    self::assertIsArray($pictos);
+    $github = $pictos['simple-icons/github'] ?? null;
+    self::assertIsArray($github);
+    self::assertSame(['keyname', 'category', 'categoryEntitled', 'entitled', 'source'], array_keys($github), 'The format of svg.json of design-bundle.');
+    self::assertSame('simple-icons/github', $github['keyname']);
+    self::assertSame('simple-icons', $github['category']);
+    self::assertSame('Simple Icon', $github['categoryEntitled'], 'Translated.');
+    self::assertSame('GitHub', $github['entitled']);
+    self::assertStringStartsWith('<svg aria-hidden="true" class="picto-item-svg category-simple-icons" style="--color-default-picto:#', $github['source']);
+
+    $etag = (string) $response->getEtag();
+    self::assertNotSame('', $etag);
+    $notModified = $kernel->handle(Request::create('/graphic-items/libraries/simple-icons.json', server: ['HTTP_IF_NONE_MATCH' => $etag]));
+    self::assertSame(Response::HTTP_NOT_MODIFIED, $notModified->getStatusCode());
+
+    $library = json_decode((string) $kernel->handle(Request::create('/graphic-items/libraries/icons.json'))->getContent(), true);
+    self::assertIsArray($library);
+    self::assertSame('icons', $library['icons/star']['category'] ?? null);
+    self::assertSame('icons', $library['icons/star']['categoryEntitled'] ?? null, 'The name of a library of the project.');
+  }
+
+  /**
+   * testTheJsonOfTheCustomPictos
+   * The custom pictos by category: an SVG cleaned, the URL of the file of a picto that is not an SVG.
+   *
+   * @return void
+   */
+  public function testTheJsonOfTheCustomPictos(): void
+  {
+    $kernel = self::bootKernel();
+    $this->roles()->roles = [PictoLibraryController::ROLE];
+    $this->customPictos(['malicious' => 'malicious.svg', 'logo' => 'logo.png']);
+
+    $response = $kernel->handle(Request::create('/graphic-items/libraries/custom.json'));
+
+    self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+    $pictos = json_decode((string) $response->getContent(), true);
+    self::assertIsArray($pictos);
+    self::assertSame(['custom/logo', 'custom/malicious'], array_keys($pictos));
+    self::assertSame('/graphic-items/icons/custom/logo.svg', $pictos['custom/logo']['url'] ?? null);
+    self::assertArrayNotHasKey('source', $pictos['custom/logo']);
+    self::assertSame('custom-default', $pictos['custom/malicious']['category'] ?? null);
+    self::assertSame('Custom', $pictos['custom/malicious']['categoryEntitled'] ?? null);
+    $source = $pictos['custom/malicious']['source'] ?? '';
+    self::assertIsString($source);
+    self::assertStringContainsString('<svg aria-hidden="true" class="picto-item-svg category-custom"', $source);
+    foreach (['<script', 'onload', 'foreignobject'] as $removed)
+    {
+      self::assertStringNotContainsStringIgnoringCase($removed, $source);
+    }
+    $etag = (string) $response->getEtag();
+    self::assertSame(Response::HTTP_NOT_MODIFIED, $kernel->handle(Request::create('/graphic-items/libraries/custom.json', server: ['HTTP_IF_NONE_MATCH' => $etag]))->getStatusCode(), 'ETag of the content.');
+  }
+
+  /**
+   * testTheJsonOfAnUnknownLibrary
+   * austral-picto is in design-bundle, an unknown library is a 404.
+   *
+   * @return void
+   */
+  public function testTheJsonOfAnUnknownLibrary(): void
+  {
+    $kernel = self::bootKernel();
+    $this->roles()->roles = [PictoLibraryController::ROLE];
+
+    self::assertSame(Response::HTTP_NOT_FOUND, $kernel->handle(Request::create('/graphic-items/libraries/austral-picto.json'))->getStatusCode());
+    self::assertSame(Response::HTTP_NOT_FOUND, $kernel->handle(Request::create('/graphic-items/libraries/unknown.json'))->getStatusCode());
+    self::assertSame(Response::HTTP_NOT_FOUND, $kernel->handle(Request::create('/graphic-items/libraries/..%2Fcustom.json'))->getStatusCode());
+  }
+
+  /**
+   * testTheJsonNeedsTheAccessToTheAdmin
+   *
+   * @return void
+   */
+  public function testTheJsonNeedsTheAccessToTheAdmin(): void
+  {
+    $controller = self::getContainer()->get(PictoLibraryController::class);
+    self::assertInstanceOf(PictoLibraryController::class, $controller);
+    $this->roles()->roles = ['ROLE_USER'];
+
+    try
+    {
+      $controller->library(Request::create('/graphic-items/libraries/simple-icons.json'), 'simple-icons');
+      self::fail('The access is refused.');
+    }
+    catch (AccessDeniedException $exception)
+    {
+      self::assertSame([PictoLibraryController::ROLE], $exception->getAttributes());
+    }
   }
 
   /**
@@ -279,19 +365,21 @@ final class RenderTest extends KernelTestCase
 
   /**
    * customPictos
-   * The custom pictos malicious and javascript-link in the database of the kernel.
+   * Custom pictos in the database of the kernel (malicious and javascript-link by default).
+   *
+   * @param array<string, string> $files the files of tests/Fixtures/uploads/picto by keyname
    *
    * @return void
    */
-  private function customPictos(): void
+  private function customPictos(array $files = ['malicious' => 'malicious.svg', 'javascript-link' => 'javascript-link.svg']): void
   {
     $doctrine = self::getContainer()->get('doctrine.orm.entity_manager');
     self::assertInstanceOf(EntityManagerInterface::class, $doctrine);
     new SchemaTool($doctrine)->createSchema($doctrine->getMetadataFactory()->getAllMetadata());
-    foreach (['malicious', 'javascript-link'] as $keyname)
+    foreach ($files as $keyname => $file)
     {
       $item = new Item();
-      $item->setName($keyname)->setKeyname($keyname)->setPicto("{$keyname}.svg");
+      $item->setName($keyname)->setKeyname($keyname)->setPicto($file);
       $doctrine->persist($item);
     }
     $doctrine->flush();

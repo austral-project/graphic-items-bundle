@@ -37,17 +37,3 @@ austral_admin:
           class:                  Austral\GraphicItemsBundle\Bridge\Admin\ItemAdmin
           entity_manager:         austral.entity_manager.graphic_items.item
           translate:              male_c
-    # Page module of the modal of the selector of the pictos (GraphicItemField), loaded on demand by the component
-    # graphic-item-picker: in the firewall of the admin, role ROLE_GRAPHIC_ITEMS_PICKER (to give to the groups that edit
-    # a field picto). Not in the navigation nor the dashboard. Its route must stay "graphic-items-picker"
-    # (GraphicItemPickerAdmin::MODULE_PATH).
-    graphic-items-picker:
-      name:                       Graphic Items picker
-      picto:                      austral-picto/activity
-      route:                      graphic-items-picker
-      class:                      Austral\GraphicItemsBundle\Bridge\Admin\GraphicItemPickerAdmin
-      translate:                  male_c
-      navigation:
-        enabled:                  false
-      actions:
-        index:                    pictos

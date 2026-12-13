@@ -7,9 +7,6 @@ pages:
     configGraphicItem:
       singular:                                 Graphic Item
       plural:                                   Graphic Items
-    graphicItemsPicker:
-      singular:                                 "Graphic Items picker"
-      plural:                                   "Graphic Items picker"
     configGraphicItemCategory:
       singular:                                 Graphic Item Category
       plural:                                   Graphic Items Category
@@ -37,16 +34,9 @@ fields:
     entitled:                                   File name
 
 graphic-item:
-  button:
-    choice:                                     Select picto
   type:
     austral-picto:                              Austral
     simple-icon:                                Simple Icon
     custom-picto:                               Custom
   select:
-    type:                                       Select category
     all:                                        All
-  search:
-    entitled:                                   Search
-  delete:
-    picto:                                      Delete picto

@@ -4,6 +4,9 @@
 #   austral_graphic_items:
 #     resource: '@AustralGraphicItemsBundle/config/routes.yaml'
 #
+# The URLs of the libraries (austral_graphic_items_library) are added to austral_design.picto.sources without the
+# prefix of the import: import the routes without prefix.
+#
 # The keyname of a picto contains its library: /graphic-items/icons/austral-picto/cog.svg. A library is never "." nor
 # "..", and the sources ignore the names of pictos that are not a segment (empty, ".", "..", with "/").
 austral_graphic_items_icon:
@@ -15,3 +18,13 @@ austral_graphic_items_icon:
 austral_graphic_items_icons:
   path:         /graphic-items/icons.svg
   controller:   Austral\GraphicItemsBundle\Controller\GraphicItemsController::icons
+
+# The libraries of the bundle in the format of svg.json of design-bundle, loaded by the selector of the field
+# Austral:Form:Fields:Picto (AustralGraphicItemsExtension adds their URLs to austral_design.picto.sources): needs the
+# role ROLE_ADMIN_ACCESS, the route must be covered by a firewall sharing the security context of the admin.
+austral_graphic_items_library:
+  path:         /graphic-items/libraries/{library}.json
+  controller:   Austral\GraphicItemsBundle\Controller\PictoLibraryController::library
+  methods:      [GET]
+  requirements:
+    library:    '[A-Za-z0-9][A-Za-z0-9_-]*'

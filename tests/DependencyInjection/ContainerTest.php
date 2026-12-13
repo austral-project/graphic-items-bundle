@@ -14,23 +14,26 @@ declare(strict_types=1);
 namespace Austral\GraphicItemsBundle\Tests\DependencyInjection;
 
 use Austral\AdminBundle\DependencyInjection\AustralAdminExtension;
-use Austral\AdminBundle\Module\ModuleRegistry;
-use Austral\AdminBundle\Security\ModuleAccess;
+use Austral\DesignBundle\DependencyInjection\AustralDesignExtension;
+use Austral\DesignBundle\Picto\PictoProviderInterface;
 use Austral\EntityBundle\Mapping\Mapping;
 use Austral\GraphicItemsBundle\AustralGraphicItemsBundle;
-use Austral\GraphicItemsBundle\Bridge\Admin\GraphicItemPicker;
-use Austral\GraphicItemsBundle\Bridge\Admin\GraphicItemPickerAdmin;
 use Austral\GraphicItemsBundle\Bridge\Admin\ItemAdmin;
 use Austral\GraphicItemsBundle\Bridge\Admin\ItemCategoryAdmin;
+use Austral\GraphicItemsBundle\Bridge\Form\GraphicItemType;
 use Austral\GraphicItemsBundle\Controller\GraphicItemsController;
+use Austral\GraphicItemsBundle\Controller\PictoLibraryController;
 use Austral\GraphicItemsBundle\DependencyInjection\AustralGraphicItemsExtension;
 use Austral\GraphicItemsBundle\Entity\Interfaces\ItemCategoryInterface;
 use Austral\GraphicItemsBundle\Entity\Interfaces\ItemInterface;
 use Austral\GraphicItemsBundle\EntityManager\ItemCategoryEntityManager;
 use Austral\GraphicItemsBundle\EntityManager\ItemEntityManager;
+use Austral\GraphicItemsBundle\Picto\GraphicItemsPictoProvider;
 use Austral\GraphicItemsBundle\Sanitizer\SvgSanitizer;
 use Austral\GraphicItemsBundle\Services\GraphicItemManagement;
 use Austral\GraphicItemsBundle\Services\GraphicItemRenderer;
+use Austral\GraphicItemsBundle\Services\GraphicItemSvg;
+use Austral\GraphicItemsBundle\Services\PictoLibraries;
 use Austral\GraphicItemsBundle\Source\AustralPictoSource;
 use Austral\GraphicItemsBundle\Source\CustomPictoSource;
 use Austral\GraphicItemsBundle\Source\LibraryPictoSource;
@@ -45,14 +48,16 @@ use Austral\ToolsBundle\Services\Debug;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\TwigBundle\DependencyInjection\TwigExtension;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\UX\TwigComponent\ComponentRendererInterface;
-use Twig\Environment;
 
 /**
  * The services are defined explicitly: a missing or misnamed argument only shows up when the container is compiled
@@ -63,6 +68,8 @@ final class ContainerTest extends TestCase
 {
   private const string ADMIN_BUNDLE = 'Austral\\AdminBundle\\AustralAdminBundle';
 
+  private const string FORM_BUNDLE = 'Austral\\FormBundle\\AustralFormBundle';
+
   /**
    * Services of the application and of the other bundles, set after the compilation.
    */
@@ -70,6 +77,7 @@ final class ContainerTest extends TestCase
     'austral.entity.mapping' => Mapping::class,
     'doctrine.orm.entity_manager' => EntityManagerInterface::class,
     'router' => UrlGeneratorInterface::class,
+    'translator' => TranslatorInterface::class,
     ComponentRendererInterface::class => ComponentRendererInterface::class,
   ];
 
@@ -77,9 +85,6 @@ final class ContainerTest extends TestCase
    * Services of admin-bundle used by the bridge, set after the compilation.
    */
   private const array ADMIN_SERVICES = [
-    'twig' => Environment::class,
-    ModuleRegistry::class => ModuleRegistry::class,
-    ModuleAccess::class => ModuleAccess::class,
     'security.authorization_checker' => AuthorizationCheckerInterface::class,
   ];
 
@@ -99,15 +104,15 @@ final class ContainerTest extends TestCase
   private const array LIBRARIES = [['extend_libraries_picto' => ['icons' => ['path' => 'tests/Fixtures/library']]]];
 
   /**
-   * @return iterable<string, array{class-string, bool}>
+   * @return iterable<string, array{class-string, bool, bool}>
    */
   public static function serviceIds(): iterable
   {
-    foreach ([false, true] as $withAdmin)
+    foreach ([[false, false], [true, false], [true, true]] as [$withAdmin, $withForm])
     {
-      foreach (self::bundleServices($withAdmin) as $class)
+      foreach (self::bundleServices($withAdmin, $withForm) as $class)
       {
-        yield ($withAdmin ? 'with admin: ' : '').$class => [$class, $withAdmin];
+        yield ($withAdmin ? 'with admin: ' : '').($withForm ? 'with form: ' : '').$class => [$class, $withAdmin, $withForm];
       }
     }
   }
@@ -116,17 +121,17 @@ final class ContainerTest extends TestCase
    * @param class-string $class
    */
   #[DataProvider('serviceIds')]
-  public function testEveryServiceCanBeCreated(string $class, bool $withAdmin): void
+  public function testEveryServiceCanBeCreated(string $class, bool $withAdmin, bool $withForm): void
   {
-    self::assertInstanceOf($class, $this->compiledContainer(withAdmin: $withAdmin)->get($class));
+    self::assertInstanceOf($class, $this->compiledContainer(withAdmin: $withAdmin, withForm: $withForm)->get($class));
   }
 
   public function testTheBundleDefinesNoOtherService(): void
   {
-    foreach ([false, true] as $withAdmin)
+    foreach ([[false, false], [true, false], [false, true], [true, true]] as [$withAdmin, $withForm])
     {
       $ids = [];
-      foreach (self::loadExtension(withAdmin: $withAdmin)->getDefinitions() as $id => $definition)
+      foreach (self::loadExtension(withAdmin: $withAdmin, withForm: $withForm)->getDefinitions() as $id => $definition)
       {
         if (str_starts_with($id, 'Austral\\GraphicItemsBundle\\'))
         {
@@ -135,11 +140,76 @@ final class ContainerTest extends TestCase
       }
       sort($ids);
 
-      $expected = self::bundleServices($withAdmin);
+      $expected = self::bundleServices($withAdmin, $withForm);
       sort($expected);
 
       self::assertSame($expected, $ids);
     }
+  }
+
+  public function testTheFormBridgeIsLoadedOnlyWithFormBundle(): void
+  {
+    self::assertFalse(self::loadExtension(withAdmin: true)->hasDefinition(GraphicItemType::class));
+    self::assertTrue(self::loadExtension(withForm: true)->getDefinition(GraphicItemType::class)->hasTag('form.type'), 'The form type of GraphicItemField.');
+  }
+
+  public function testTheFormThemeIsAddedWithTheFormType(): void
+  {
+    $container = new ContainerBuilder();
+    $container->setParameter('kernel.bundles', ['AustralFormBundle' => self::FORM_BUNDLE]);
+    new AustralGraphicItemsExtension()->prepend($container);
+    self::assertSame([], $container->getExtensionConfig('twig'), 'Without TwigBundle: nothing.');
+
+    $container->registerExtension(new TwigExtension());
+    new AustralGraphicItemsExtension()->prepend($container);
+    self::assertSame([['form_themes' => [AustralGraphicItemsExtension::FORM_THEME]]], $container->getExtensionConfig('twig'));
+    self::assertFileExists(__DIR__.'/../../templates/form/graphic-item-theme.html.twig');
+    self::assertSame('@AustralGraphicItems/form/graphic-item-theme.html.twig', AustralGraphicItemsExtension::FORM_THEME);
+
+    $withoutForm = new ContainerBuilder();
+    $withoutForm->setParameter('kernel.bundles', ['AustralAdminBundle' => self::ADMIN_BUNDLE]);
+    $withoutForm->registerExtension(new TwigExtension());
+    new AustralGraphicItemsExtension()->prepend($withoutForm);
+    self::assertSame([], $withoutForm->getExtensionConfig('twig'), 'Without form-bundle: no form type, no theme.');
+  }
+
+  public function testTheLibrariesAreAddedToThePictoFieldOfDesignBundle(): void
+  {
+    $container = new ContainerBuilder();
+    new AustralGraphicItemsExtension()->prepend($container);
+    self::assertSame([], $container->getExtensionConfig('austral_design'), 'Without design-bundle: nothing.');
+
+    $container->registerExtension(new AustralDesignExtension());
+    $container->registerExtension($extension = new AustralGraphicItemsExtension());
+    $container->loadFromExtension('austral_graphic_items', ['extend_libraries_picto' => ['my-icons' => ['path' => 'assets/my-icons']]]);
+    $extension->prepend($container);
+
+    self::assertSame([['picto' => ['sources' => [
+      '/graphic-items/libraries/simple-icons.json',
+      '/graphic-items/libraries/my-icons.json',
+      '/graphic-items/libraries/custom.json',
+    ]]]], $container->getExtensionConfig('austral_design'), 'Not austral-picto: design-bundle has it.');
+  }
+
+  public function testTheProviderOfPictosOfDesignBundle(): void
+  {
+    $container = self::loadExtension();
+    $definition = $container->getDefinition(GraphicItemsPictoProvider::class);
+
+    self::assertTrue($definition->hasTag(PictoProviderInterface::TAG), 'Asked by Austral:Picto after its files.');
+    self::assertInstanceOf(PictoProviderInterface::class, $this->compiledContainer()->get(GraphicItemsPictoProvider::class));
+    self::assertSame(GraphicItemSvg::class, (string) $definition->getArgument('$graphicItemSvg'));
+  }
+
+  public function testTheJsonOfTheLibraries(): void
+  {
+    $container = self::loadExtension();
+
+    self::assertSame('cache.system', (string) $container->getDefinition(PictoLibraries::class)->getArgument('$cache'));
+    self::assertSame('translator', (string) $container->getDefinition(PictoLibraries::class)->getArgument('$translator'));
+    $controller = $container->getDefinition(PictoLibraryController::class);
+    self::assertSame('security.authorization_checker', (string) $controller->getArgument('$authorizationChecker'), 'Optional: without SecurityBundle, every access is refused.');
+    self::assertSame(ContainerInterface::IGNORE_ON_INVALID_REFERENCE, $controller->getArgument('$authorizationChecker')->getInvalidBehavior());
   }
 
   public function testTheAdminBridgeIsLoadedOnlyWithAdminBundle(): void
@@ -147,32 +217,16 @@ final class ContainerTest extends TestCase
     $withoutAdmin = self::loadExtension();
     $withAdmin = self::loadExtension(withAdmin: true);
 
-    foreach ([ItemAdmin::class, ItemCategoryAdmin::class, GraphicItemPickerAdmin::class] as $class)
+    foreach ([ItemAdmin::class, ItemCategoryAdmin::class] as $class)
     {
       self::assertFalse($withoutAdmin->hasDefinition($class));
       self::assertTrue($withAdmin->getDefinition($class)->hasTag('austral.admin'), $class);
     }
-    self::assertFalse($withoutAdmin->hasDefinition(GraphicItemPicker::class), 'The selector needs the modules of admin-bundle.');
-    self::assertTrue($withAdmin->hasDefinition(GraphicItemPicker::class));
     // The key of an item and of a category is shown to a root user only (fieldset devConfig)
     foreach ([ItemAdmin::class, ItemCategoryAdmin::class] as $class)
     {
       self::assertSame('security.authorization_checker', (string) $withAdmin->getDefinition($class)->getArgument('$authorizationChecker'), $class);
     }
-  }
-
-  /**
-   * testTheSelectorUsesTheRightsOfTheModulesOfAdminBundle
-   *
-   * @return void
-   */
-  public function testTheSelectorUsesTheRightsOfTheModulesOfAdminBundle(): void
-  {
-    $definition = self::loadExtension(withAdmin: true)->getDefinition(GraphicItemPicker::class);
-
-    self::assertSame('router', (string) $definition->getArgument('$urlGenerator'));
-    self::assertSame(ModuleRegistry::class, (string) $definition->getArgument('$moduleRegistry'));
-    self::assertSame(ModuleAccess::class, (string) $definition->getArgument('$moduleAccess'));
   }
 
   /**
@@ -185,7 +239,8 @@ final class ContainerTest extends TestCase
     $container = self::loadExtension();
 
     self::assertSame('cache.system', (string) $container->getDefinition(SvgSanitizer::class)->getArgument('$cache'));
-    self::assertSame(SvgSanitizer::class, (string) $container->getDefinition(GraphicItem::class)->getArgument('$svgSanitizer'));
+    self::assertSame(SvgSanitizer::class, (string) $container->getDefinition(GraphicItemSvg::class)->getArgument('$svgSanitizer'));
+    self::assertSame(GraphicItemSvg::class, (string) $container->getDefinition(GraphicItem::class)->getArgument('$graphicItemSvg'));
   }
 
   /**
@@ -221,13 +276,8 @@ final class ContainerTest extends TestCase
     self::assertSame(ItemAdmin::class, $modules['config']['children']['item']['class']);
     self::assertSame('austral.entity_manager.graphic_items.item', $modules['config']['children']['item']['entity_manager']);
 
-    // The page module of the modal of the selector
-    $picker = $modules[GraphicItemPickerAdmin::MODULE_PATH] ?? null;
-    self::assertIsArray($picker);
-    self::assertSame(GraphicItemPickerAdmin::MODULE_PATH, $picker['route']);
-    self::assertSame(GraphicItemPickerAdmin::class, $picker['class']);
-    self::assertFalse($picker['navigation']['enabled']);
-    self::assertSame(['index' => 'pictos'], $picker['actions']);
+    // The selector of the pictos is the field of design-bundle: no more page module of a modal
+    self::assertSame(['config'], array_keys($modules));
   }
 
   public function testTheInterfacesOfTheAssociationsAreResolvedToTheEntitiesOfTheApplication(): void
@@ -325,25 +375,23 @@ final class ContainerTest extends TestCase
   public function testTheTwigComponents(): void
   {
     $container = self::loadExtension();
-    $withAdmin = self::loadExtension(withAdmin: true);
 
     self::assertSame([[
       'key' => 'Austral:GraphicItem',
       'template' => '@AustralGraphicItems/components/graphic-item/graphic-item.html.twig',
       'expose_public_props' => true,
     ]], $container->getDefinition(GraphicItem::class)->getTag('twig.component'));
-    self::assertSame([[
-      'key' => 'Austral:GraphicItemPicker',
-      'template' => '@AustralGraphicItems/components/graphic-item-picker/graphic-item-picker.html.twig',
-      'expose_public_props' => true,
-    ]], $withAdmin->getDefinition(GraphicItemPicker::class)->getTag('twig.component'));
     self::assertSame([], $container->findTaggedServiceIds('twig.extension'), 'graphic_item_render is removed in 4.0.');
-    self::assertDirectoryDoesNotExist(__DIR__.'/../../src/Twig/Components/GraphicItemPicker', 'The selector is in the bridge of admin-bundle.');
+    self::assertSame([GraphicItem::class], array_keys(self::loadExtension(withAdmin: true, withForm: true)->findTaggedServiceIds('twig.component')), 'The selector is the field of design-bundle.');
+    foreach (['src/Bridge/Admin/GraphicItemPicker.php', 'src/Bridge/Admin/GraphicItemPickerAdmin.php', 'templates/components/graphic-item-picker', 'templates/admin/graphic-item-picker-modal', 'assets/components/graphic-item-picker'] as $removed)
+    {
+      self::assertFileDoesNotExist(__DIR__.'/../../'.$removed, 'Removed: the selector is the field of design-bundle.');
+    }
   }
 
   public function testTheTemplatesOfTheTagsExist(): void
   {
-    foreach (['components/graphic-item/graphic-item.html.twig', 'components/graphic-item-picker/graphic-item-picker.html.twig'] as $template)
+    foreach (['components/graphic-item/graphic-item.html.twig', 'form/graphic-item-theme.html.twig'] as $template)
     {
       self::assertFileExists(__DIR__.'/../../templates/'.$template);
     }
@@ -351,19 +399,22 @@ final class ContainerTest extends TestCase
 
   public function testTheController(): void
   {
-    $definition = self::loadExtension()->getDefinition(GraphicItemsController::class);
+    foreach ([GraphicItemsController::class, PictoLibraryController::class] as $class)
+    {
+      $definition = self::loadExtension()->getDefinition($class);
 
-    self::assertTrue($definition->isPublic(), 'Read by the controller resolver.');
-    self::assertTrue($definition->hasTag('controller.service_arguments'));
+      self::assertTrue($definition->isPublic(), 'Read by the controller resolver.');
+      self::assertTrue($definition->hasTag('controller.service_arguments'));
+    }
   }
 
   public function testOnlyTheDocumentedAliasesArePublic(): void
   {
-    $container = self::loadExtension(self::LIBRARIES, withAdmin: true);
+    $container = self::loadExtension(self::LIBRARIES, withAdmin: true, withForm: true);
 
     foreach ($container->getDefinitions() as $id => $definition)
     {
-      if ((str_starts_with($id, 'Austral\\GraphicItemsBundle\\') || str_starts_with($id, 'austral.graphic_items.')) && GraphicItemsController::class !== $id)
+      if ((str_starts_with($id, 'Austral\\GraphicItemsBundle\\') || str_starts_with($id, 'austral.graphic_items.')) && !\in_array($id, [GraphicItemsController::class, PictoLibraryController::class], true))
       {
         self::assertFalse($definition->isPublic(), \sprintf('The service "%s" must be private.', $id));
       }
@@ -397,7 +448,7 @@ final class ContainerTest extends TestCase
   {
     $container = $this->compiledContainer(self::LIBRARIES);
 
-    foreach (self::bundleServices(false) as $class)
+    foreach (self::bundleServices(false, false) as $class)
     {
       $container->get($class);
     }
@@ -422,17 +473,21 @@ final class ContainerTest extends TestCase
   /**
    * @return list<string>
    */
-  private static function bundleServices(bool $withAdmin): array
+  private static function bundleServices(bool $withAdmin, bool $withForm): array
   {
     $services = [
       AustralPictoSource::class,
       SimpleIconsSource::class,
       CustomPictoSource::class,
       SvgSanitizer::class,
+      GraphicItemSvg::class,
       GraphicItemManagement::class,
       GraphicItemRenderer::class,
       GraphicItem::class,
       GraphicItemsController::class,
+      GraphicItemsPictoProvider::class,
+      PictoLibraries::class,
+      PictoLibraryController::class,
       ItemEntityManager::class,
       ItemCategoryEntityManager::class,
     ];
@@ -440,8 +495,10 @@ final class ContainerTest extends TestCase
     {
       $services[] = ItemCategoryAdmin::class;
       $services[] = ItemAdmin::class;
-      $services[] = GraphicItemPickerAdmin::class;
-      $services[] = GraphicItemPicker::class;
+    }
+    if ($withForm)
+    {
+      $services[] = GraphicItemType::class;
     }
 
     return $services;
@@ -452,10 +509,10 @@ final class ContainerTest extends TestCase
    *
    * @param list<array<string, mixed>> $configs
    */
-  private static function loadExtension(array $configs = [], bool $withAdmin = false): ContainerBuilder
+  private static function loadExtension(array $configs = [], bool $withAdmin = false, bool $withForm = false): ContainerBuilder
   {
     $container = new ContainerBuilder();
-    $container->setParameter('kernel.bundles', $withAdmin ? ['AustralAdminBundle' => self::ADMIN_BUNDLE] : []);
+    $container->setParameter('kernel.bundles', ($withAdmin ? ['AustralAdminBundle' => self::ADMIN_BUNDLE] : []) + ($withForm ? ['AustralFormBundle' => self::FORM_BUNDLE] : []));
     $container->setParameter('kernel.project_dir', \dirname(__DIR__, 2));
     // Parameter of design-bundle (Austral:Picto)
     $container->setParameter('austral_design.picto', ['path' => GraphicItemsKit::PICTO_FOLDERS, 'formats' => ['svg'], 'default' => 'austral-picto/cog']);
@@ -484,9 +541,9 @@ final class ContainerTest extends TestCase
   /**
    * @param list<array<string, mixed>> $configs
    */
-  private function compiledContainer(array $configs = [], bool $withAdmin = false, bool $publicServices = true): ContainerBuilder
+  private function compiledContainer(array $configs = [], bool $withAdmin = false, bool $publicServices = true, bool $withForm = false): ContainerBuilder
   {
-    $container = self::loadExtension($configs, $withAdmin);
+    $container = self::loadExtension($configs, $withAdmin, $withForm);
     if ($publicServices)
     {
       foreach ($container->getDefinitions() as $id => $definition)
@@ -502,12 +559,10 @@ final class ContainerTest extends TestCase
     $container->set('austral.entity.mapping', new \ReflectionClass(Mapping::class)->newInstanceWithoutConstructor());
     $container->set('doctrine.orm.entity_manager', $this->createStub(EntityManagerInterface::class));
     $container->set('router', $this->createStub(UrlGeneratorInterface::class));
+    $container->set('translator', $this->createStub(TranslatorInterface::class));
     $container->set(ComponentRendererInterface::class, $this->createStub(ComponentRendererInterface::class));
     if ($withAdmin)
     {
-      $container->set('twig', new \ReflectionClass(Environment::class)->newInstanceWithoutConstructor());
-      $container->set(ModuleRegistry::class, $registry = new ModuleRegistry());
-      $container->set(ModuleAccess::class, new ModuleAccess(new RoleChecker(), $registry));
       $container->set('security.authorization_checker', new RoleChecker());
     }
 

@@ -49,6 +49,7 @@
         "symfony/security-core": "^7.4",
         "symfony/service-contracts": "^3.5",
         "symfony/string": "^7.4",
+        "symfony/translation-contracts": "^3.5",
         "symfony/twig-bundle": "^7.4",
         "symfony/ux-twig-component": "^2.0",
         "symfony/yaml": "^7.4",

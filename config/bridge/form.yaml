@@ -1,0 +1,8 @@
+# Services of the bridge with form-bundle, loaded only when AustralFormBundle is enabled (AustralGraphicItemsExtension).
+services:
+
+  # Form type of GraphicItemField: the keyname of a picto, rendered by the form theme of the bundle
+  # (templates/form/graphic-item-theme.html.twig, added to twig.form_themes with admin-bundle)
+  Austral\GraphicItemsBundle\Bridge\Form\GraphicItemType:
+    tags:
+      - { name: form.type }

@@ -16,7 +16,9 @@ namespace Austral\GraphicItemsBundle\DependencyInjection;
 use Austral\AdminBundle\DependencyInjection\AdminModulesPrepender;
 use Austral\GraphicItemsBundle\Entity\Interfaces\ItemCategoryInterface;
 use Austral\GraphicItemsBundle\Entity\Interfaces\ItemInterface;
+use Austral\GraphicItemsBundle\Source\CustomPictoSource;
 use Austral\GraphicItemsBundle\Source\LibraryPictoSource;
+use Austral\GraphicItemsBundle\Source\SimpleIconsSource;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
@@ -43,6 +45,18 @@ class AustralGraphicItemsExtension extends Extension implements PrependExtension
   public const int LIBRARY_PRIORITY = 100;
 
   /**
+   * Form theme of the bundle: the widget of GraphicItemType (GraphicItemField), the field Austral:Form:Fields:Picto of
+   * design-bundle.
+   */
+  public const string FORM_THEME = '@AustralGraphicItems/form/graphic-item-theme.html.twig';
+
+  /**
+   * URL of the JSON of a library (route austral_graphic_items_library, imported without prefix), added to
+   * austral_design.picto.sources.
+   */
+  public const string LIBRARY_URL = '/graphic-items/libraries/%s.json';
+
+  /**
    * {@inheritDoc}
    */
   public function prepend(ContainerBuilder $container): void
@@ -54,11 +68,23 @@ class AustralGraphicItemsExtension extends Extension implements PrependExtension
     {
       AdminModulesPrepender::prepend($container, __DIR__.'/../Bridge/Admin/austral_admin.yaml');
     }
+    // The form theme of GraphicItemType, when the forms are rendered by Twig (TwigBundle) and the type exists (bridge
+    // of form-bundle); prepended: the themes of the application come after it.
+    if ($container->hasExtension('twig') && self::isBundleEnabled($container, 'AustralFormBundle'))
+    {
+      $container->prependExtensionConfig('twig', ['form_themes' => [self::FORM_THEME]]);
+    }
+    $config = $this->processConfiguration(new Configuration(), $container->getExtensionConfig($this->getAlias()));
+    // The libraries of the bundle in the selector of the field Austral:Form:Fields:Picto of design-bundle (austral-picto
+    // is already in design-bundle)
+    if ($container->hasExtension('austral_design'))
+    {
+      $container->prependExtensionConfig('austral_design', ['picto' => ['sources' => self::librarySources($config['extend_libraries_picto'])]]);
+    }
     if (!$container->hasExtension('doctrine'))
     {
       return;
     }
-    $config = $this->processConfiguration(new Configuration(), $container->getExtensionConfig($this->getAlias()));
     $container->prependExtensionConfig('doctrine', [
       'orm' => [
         'resolve_target_entities' => [
@@ -92,6 +118,10 @@ class AustralGraphicItemsExtension extends Extension implements PrependExtension
     {
       $loader->load('bridge/admin.yaml');
     }
+    if (self::isBundleEnabled($container, 'AustralFormBundle'))
+    {
+      $loader->load('bridge/form.yaml');
+    }
 
     $this->registerLibraries($container, $config['extend_libraries_picto']);
   }
@@ -118,6 +148,22 @@ class AustralGraphicItemsExtension extends Extension implements PrependExtension
         ->addTag(self::TAG_PICTO_SOURCE, ['priority' => self::LIBRARY_PRIORITY])
         ->addTag('kernel.reset', ['method' => 'reset']));
     }
+  }
+
+  /**
+   * librarySources
+   * The URLs of the JSON of the libraries of the bundle other than austral-picto: simple-icons, the libraries of
+   * extend_libraries_picto, custom.
+   *
+   * @param array<string, array{path: string}> $libraries
+   *
+   * @return list<string>
+   */
+  public static function librarySources(array $libraries): array
+  {
+    $names = [SimpleIconsSource::NAME, ...array_map(strval(...), array_keys($libraries)), CustomPictoSource::NAME];
+
+    return array_map(static fn (string $name): string => \sprintf(self::LIBRARY_URL, $name), $names);
   }
 
   /**

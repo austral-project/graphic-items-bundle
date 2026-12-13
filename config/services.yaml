@@ -51,13 +51,18 @@ services:
     alias:              Austral\GraphicItemsBundle\Services\GraphicItemRenderer
     public:             true
 
-  ##### Twig component (symfony/ux-twig-component): declared only by its tag, as in design-bundle; the selector
-  ##### Austral:GraphicItemPicker is in the bridge of admin-bundle (bridge/admin.yaml)
+  ##### Markup of the SVG of a picto (Austral:GraphicItem, the provider of pictos, the JSON of the libraries)
+  Austral\GraphicItemsBundle\Services\GraphicItemSvg:
+    arguments:
+      $svgSanitizer:          '@Austral\GraphicItemsBundle\Sanitizer\SvgSanitizer'
+
+  ##### Twig component (symfony/ux-twig-component): declared only by its tag, as in design-bundle. The field of a picto
+  ##### is Austral:Form:Fields:Picto of design-bundle (form theme of the bundle)
   Austral\GraphicItemsBundle\Twig\Components\GraphicItem\GraphicItem:
     arguments:
       $graphicItemManagement: '@Austral\GraphicItemsBundle\Services\GraphicItemManagement'
       $urlGenerator:          '@router'
-      $svgSanitizer:          '@Austral\GraphicItemsBundle\Sanitizer\SvgSanitizer'
+      $graphicItemSvg:        '@Austral\GraphicItemsBundle\Services\GraphicItemSvg'
     tags:
       - { name: twig.component, key: 'Austral:GraphicItem', template: '@AustralGraphicItems/components/graphic-item/graphic-item.html.twig', expose_public_props: true }
 
@@ -66,6 +71,35 @@ services:
     public: true
     arguments:
       $graphicItemManagement: '@Austral\GraphicItemsBundle\Services\GraphicItemManagement'
+    tags:
+      - { name: controller.service_arguments }
+
+  ##### The pictos of the bundle in design-bundle: Austral:Picto asks the provider after its files (simple-icons, the
+  ##### libraries, the custom pictos); the selector of Austral:Form:Fields:Picto loads the JSON of the libraries
+  ##### (route austral_graphic_items_library, its URLs added to austral_design.picto.sources by the extension)
+  Austral\GraphicItemsBundle\Picto\GraphicItemsPictoProvider:
+    arguments:
+      $graphicItemManagement: '@Austral\GraphicItemsBundle\Services\GraphicItemManagement'
+      $graphicItemSvg:        '@Austral\GraphicItemsBundle\Services\GraphicItemSvg'
+      $urlGenerator:          '@router'
+    tags:
+      - { name: austral.design.picto_provider }
+
+  Austral\GraphicItemsBundle\Services\PictoLibraries:
+    arguments:
+      $graphicItemManagement: '@Austral\GraphicItemsBundle\Services\GraphicItemManagement'
+      $graphicItemSvg:        '@Austral\GraphicItemsBundle\Services\GraphicItemSvg'
+      $urlGenerator:          '@router'
+      $translator:            '@translator'
+      $cache:                 '@cache.system'
+
+  ##### Controller of the JSON of the libraries (public: the controller resolver reads it from the container); without
+  ##### SecurityBundle, every access is refused
+  Austral\GraphicItemsBundle\Controller\PictoLibraryController:
+    public: true
+    arguments:
+      $pictoLibraries:        '@Austral\GraphicItemsBundle\Services\PictoLibraries'
+      $authorizationChecker:  '@?security.authorization_checker'
     tags:
       - { name: controller.service_arguments }
 
