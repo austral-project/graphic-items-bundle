@@ -138,7 +138,7 @@ final class SimpleIconsSource extends AbstractFilePictoSource
         continue;
       }
       $keyname = self::NAME."/{$slug}";
-      $pictos[$keyname] = self::svgPicto($keyname, self::NAME, $slug, $path, $icon['title'], \is_string($icon['hex'] ?? null) ? $icon['hex'] : null);
+      $pictos[$keyname] = $this->svgPicto($keyname, self::NAME, $slug, $path, $icon['title'], \is_string($icon['hex'] ?? null) ? $icon['hex'] : null);
     }
 
     return $pictos;

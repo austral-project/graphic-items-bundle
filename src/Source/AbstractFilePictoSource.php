@@ -159,7 +159,7 @@ abstract class AbstractFilePictoSource implements PictoSourceInterface, ResetInt
    *
    * @return array<string, string> path of the file by name without ".svg"
    */
-  protected static function svgFiles(string $folder): array
+  protected function svgFiles(string $folder): array
   {
     $files = [];
     if (!is_dir($folder))
@@ -200,7 +200,7 @@ abstract class AbstractFilePictoSource implements PictoSourceInterface, ResetInt
    *
    * @return PictoArray
    */
-  protected static function svgPicto(string $keyname, string $category, string $name, string $path, ?string $title = null, ?string $hexa = null): array
+  protected function svgPicto(string $keyname, string $category, string $name, string $path, ?string $title = null, ?string $hexa = null): array
   {
     return Picto::create($keyname)
       ->setCategory($category)
@@ -209,7 +209,7 @@ abstract class AbstractFilePictoSource implements PictoSourceInterface, ResetInt
       ->setHexa($hexa)
       ->setPath($path)
       ->setIsSVG(true)
-      ->setViewBox(self::viewBox($path))
+      ->setViewBox($this->viewBox($path))
       ->toArray();
   }
 
@@ -220,7 +220,7 @@ abstract class AbstractFilePictoSource implements PictoSourceInterface, ResetInt
    *
    * @return string The viewBox of the root element of the SVG file, "" without
    */
-  protected static function viewBox(string $path): string
+  protected function viewBox(string $path): string
   {
     $content = file_get_contents($path);
     if (false !== $content && 1 === preg_match('/<svg\b[^>]*\sviewBox="([^"]*)"/i', $content, $matches))

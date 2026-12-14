@@ -62,10 +62,10 @@ final class LibraryPictoSource extends AbstractFilePictoSource
   protected function scan(): array
   {
     $pictos = [];
-    foreach (self::svgFiles($this->path) as $name => $path)
+    foreach ($this->svgFiles($this->path) as $name => $path)
     {
       $keyname = "{$this->name}/{$name}";
-      $pictos[$keyname] = self::svgPicto($keyname, $this->name, $name, $path);
+      $pictos[$keyname] = $this->svgPicto($keyname, $this->name, $name, $path);
     }
 
     return $pictos;

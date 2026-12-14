@@ -446,3 +446,19 @@ The data of Simple Icons are read from `data/simple-icons.json` of simple-icons/
 ### Build of the administration
 
 The bundle ships no script nor styles: the field of a picto and its selector are in design-bundle, built with the administration (`npm run build`).
+
+### Protected helper methods are no longer static
+
+These protected methods are now instance methods:
+
+- `AbstractFilePictoSource::svgFiles()`, `svgPicto()` and `viewBox()`
+
+A subclass that overrides one of them must declare it without `static` (PHP refuses a static method that overrides a non-static one). A call through `self::` or `static::` from an instance method still works; prefer `$this->`.
+
+```php
+// Before
+protected static function viewBox(string $path): string
+
+// After
+protected function viewBox(string $path): string
+```

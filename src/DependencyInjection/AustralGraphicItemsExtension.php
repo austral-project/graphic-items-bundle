@@ -70,7 +70,7 @@ class AustralGraphicItemsExtension extends Extension implements PrependExtension
     }
     // The form theme of GraphicItemType, when the forms are rendered by Twig (TwigBundle) and the type exists (bridge
     // of form-bundle); prepended: the themes of the application come after it.
-    if ($container->hasExtension('twig') && self::isBundleEnabled($container, 'AustralFormBundle'))
+    if ($container->hasExtension('twig') && $this->isBundleEnabled($container, 'AustralFormBundle'))
     {
       $container->prependExtensionConfig('twig', ['form_themes' => [self::FORM_THEME]]);
     }
@@ -114,11 +114,11 @@ class AustralGraphicItemsExtension extends Extension implements PrependExtension
     $loader->load('services.yaml');
     // Rule of the uploads of the custom pictos, merged by entity-file-bundle (EntityFileCompiler)
     $loader->load('austral_entity_file.yaml');
-    if (self::isBundleEnabled($container, 'AustralAdminBundle'))
+    if ($this->isBundleEnabled($container, 'AustralAdminBundle'))
     {
       $loader->load('bridge/admin.yaml');
     }
-    if (self::isBundleEnabled($container, 'AustralFormBundle'))
+    if ($this->isBundleEnabled($container, 'AustralFormBundle'))
     {
       $loader->load('bridge/form.yaml');
     }
@@ -174,7 +174,7 @@ class AustralGraphicItemsExtension extends Extension implements PrependExtension
    *
    * @return bool
    */
-  private static function isBundleEnabled(ContainerBuilder $container, string $name): bool
+  private function isBundleEnabled(ContainerBuilder $container, string $name): bool
   {
     $bundles = $container->hasParameter('kernel.bundles') ? $container->getParameter('kernel.bundles') : [];
 

@@ -27,6 +27,7 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- **BREAKING** The protected helper methods are no longer static: `AbstractFilePictoSource::svgFiles()`, `svgPicto()` and `viewBox()`. A subclass that overrides one of them declares it without `static`.
 - Forms of the modules `config/graphic-item` and `config/graphic-item-category`: the key (`keyname`) is in the collapsed fieldset `devConfig` ("Developer configuration"), shown to a root user (`ROLE_ROOT`) only, as in domain-bundle; without key, it is filled with the name when it is saved.
 - **BREAKING** Requires PHP 8.4, Symfony 7.4, Doctrine ORM 3, austral/admin-bundle 4 and simple-icons/simple-icons `^15.16`.
 - **BREAKING** The names of the pictos have the format of a folder, `<library>/<name>`: `austral-picto-cog` is `austral-picto/cog`, `simple-icon-facebook` is `simple-icons/facebook`, `custom-picto-<keyname>` is `custom/<keyname>`, `<library>-<name>` is `<library>/<name>`. The values stored in the database must be migrated (SQL in UPGRADE-4.0).

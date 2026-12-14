@@ -88,11 +88,11 @@ final class AustralPictoSource extends AbstractFilePictoSource
     $pictos = [];
     foreach ($this->folders as $folder)
     {
-      foreach (self::svgFiles($folder.'/'.self::NAME) as $name => $path)
+      foreach ($this->svgFiles($folder.'/'.self::NAME) as $name => $path)
       {
         $keyname = self::NAME."/{$name}";
         // The first folder that has the file wins: a picto of the project replaces the one of design-bundle
-        $pictos[$keyname] ??= self::svgPicto($keyname, self::NAME, $name, $path);
+        $pictos[$keyname] ??= $this->svgPicto($keyname, self::NAME, $name, $path);
       }
     }
     ksort($pictos, \SORT_NATURAL | \SORT_FLAG_CASE);

@@ -93,7 +93,7 @@ final class SpriteSVG
     {
       foreach ($source->getElementsByTagName($tag) as $element)
       {
-        self::prefixId($element, $prefix);
+        $this->prefixId($element, $prefix);
       }
     }
     foreach (self::FILLED_TAGS as $tag)
@@ -142,7 +142,7 @@ final class SpriteSVG
    *
    * @return void
    */
-  private static function prefixId(\DOMElement $element, string $prefix): void
+  private function prefixId(\DOMElement $element, string $prefix): void
   {
     if ($element->hasAttribute('id'))
     {
