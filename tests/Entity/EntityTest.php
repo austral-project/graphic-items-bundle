@@ -14,8 +14,10 @@ declare(strict_types=1);
 namespace Austral\GraphicItemsBundle\Tests\Entity;
 
 use Austral\Contracts\File\FileInterface;
+use Austral\EntityFileBundle\Attribute\UploadParameters;
 use Austral\GraphicItemsBundle\Entity\Interfaces\ItemCategoryInterface;
 use Austral\GraphicItemsBundle\Entity\Interfaces\ItemInterface;
+use Austral\GraphicItemsBundle\Entity\Item as BaseItem;
 use Austral\GraphicItemsBundle\Tests\Fixtures\Entity\Item;
 use Austral\GraphicItemsBundle\Tests\Fixtures\Entity\ItemCategory;
 use Austral\GraphicItemsBundle\Tests\Fixtures\GraphicItemsKit;
@@ -106,5 +108,16 @@ final class EntityTest extends TestCase
     self::assertSame('my-logo.png', $saved->getPictoReelname());
     self::assertSame('The logo', $saved->getPictoAlt());
     self::assertSame($category->getId(), $saved->getCategory() instanceof ItemCategory ? $saved->getCategory()->getId() : null);
+  }
+
+  public function testTheNameAndTheAlternativeTextOfThePictoAreInTheEditor(): void
+  {
+    // entity-file-bundle adds them to the modal of the editor of the picto (form of ItemAdmin)
+    $attributes = new \ReflectionProperty(BaseItem::class, 'picto')->getAttributes(UploadParameters::class);
+    self::assertCount(1, $attributes);
+    $uploadParameters = $attributes[0]->newInstance();
+
+    self::assertSame('pictoReelname', $uploadParameters->virtualNameField);
+    self::assertSame('pictoAlt', $uploadParameters->altField);
   }
 }

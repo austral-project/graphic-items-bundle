@@ -27,6 +27,7 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- **BREAKING** `ItemAdmin`: the name of the file (`pictoReelname`) and the alternative text (`pictoAlt`) of the picto are added to the modal of the editor of the file by entity-file-bundle (`#[UploadParameters(virtualNameField: 'pictoReelname', altField: 'pictoAlt')]` of `Item::$picto`) and shown in the modal of the upload field of design-bundle; the Admin no longer adds the modal `popup-editor-picto` nor these inputs. Requires entity-file-bundle with `UploadParameters::$altField`
 - **BREAKING** The protected helper methods are no longer static: `AbstractFilePictoSource::svgFiles()`, `svgPicto()` and `viewBox()`. A subclass that overrides one of them declares it without `static`.
 - Forms of the modules `config/graphic-item` and `config/graphic-item-category`: the key (`keyname`) is in the collapsed fieldset `devConfig` ("Developer configuration"), shown to a root user (`ROLE_ROOT`) only, as in domain-bundle; without key, it is filled with the name when it is saved.
 - **BREAKING** Requires PHP 8.4, Symfony 7.4, Doctrine ORM 3, austral/admin-bundle 4 and simple-icons/simple-icons `^15.16`.

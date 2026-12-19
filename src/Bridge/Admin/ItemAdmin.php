@@ -107,16 +107,9 @@ class ItemAdmin extends Admin
 
     $mapper->addFieldset('generalInformation', 'fieldset.generalInformation')
       ->add(TextField::create('name'))
+      // entity-file-bundle adds the modal of the editor of the file, with the name of the file (pictoReelname) and
+      // its alternative text (pictoAlt): virtualNameField and altField of Item::$picto
       ->add(UploadField::create('picto'));
-
-    // The modal of the editor of the file (added by entity-file-bundle with the same name): its alternative text
-    // and the name of the file
-    $mapper->addModal('popup-editor-picto', 'picto', [
-      'button' => ['label' => 'actions.picture.edit', 'picto' => '', 'class' => 'button-action'],
-      'modal' => ['template' => 'uploadEditor'],
-    ])
-      ->add(TextField::create('pictoAlt', ['label' => 'fields.alt.entitled']))
-      ->add(TextField::create('pictoReelname', ['label' => 'fields.reelname.entitled']));
   }
 
   /**

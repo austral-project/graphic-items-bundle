@@ -322,6 +322,11 @@ grep -rl 'retreiveByKeyname' src/ templates/ | xargs sed -i 's/retreiveByKeyname
 
 > **Warning:** if one of your repositories or entity managers **overrides** `retreiveByKeyname()`, your override is no longer called after the upgrade, and no error is raised. Rename it to `retrieveByKeyname()`.
 
+The name of the file and the alternative text of the picto are inputs of the modal of the editor of the file, added by
+entity-file-bundle from `#[UploadParameters(virtualNameField: 'pictoReelname', altField: 'pictoAlt')]` of `Item::$picto`
+(inherited by the entity of the application). An `ItemAdmin` of the application that added the modal
+`popup-editor-picto` or the inputs `pictoAlt` / `pictoReelname` can remove them (an input kept is not duplicated).
+
 ### Services
 
 The services are defined explicitly (no autowiring, no autoconfiguration). Their ids are the class names, private: inject them through the constructor of your services. Only the public aliases can be fetched from the container.
