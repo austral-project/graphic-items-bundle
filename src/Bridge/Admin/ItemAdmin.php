@@ -97,8 +97,7 @@ class ItemAdmin extends Admin
   {
     $mapper = $event->getMapper();
     $isRoot = $this->isRoot();
-    $mapper->addFieldset('devConfig', 'fieldset.dev.config')
-      ->setCollapse(true)
+    $mapper->addDevFieldset()
       ->setVisible($isRoot)
       ->add(TextField::create('keyname', ['visible' => $isRoot, 'auto_constraints' => false, 'form_options' => ['empty_data' => '']]));
 

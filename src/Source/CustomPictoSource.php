@@ -126,7 +126,6 @@ final class CustomPictoSource implements PictoSourceInterface, ResetInterface
     }
     $this->pictos = [];
     $groups = [];
-    // Not static: entity-bundle binds the closure to the repository (Closure::call())
     $items = $this->items->selectAll('category.position', 'ASC', function (QueryBuilder $queryBuilder): void {
       $queryBuilder->leftJoin('root.category', 'category')->addSelect('category')
         ->addOrderBy('root.name', 'ASC');

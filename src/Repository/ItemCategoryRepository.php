@@ -49,9 +49,9 @@ class ItemCategoryRepository extends EntityRepository
     // The items of the categories are loaded with them
     return parent::selectAll($orderByAttribute, $orderByType, function (QueryBuilder $queryBuilder) use ($closure): void {
       $queryBuilder->leftJoin('root.items', 'items')->addSelect('items');
-      if ($closure instanceof \Closure)
+      if (null !== $closure)
       {
-        $closure->call($this, $queryBuilder);
+        $closure($queryBuilder);
       }
     });
   }

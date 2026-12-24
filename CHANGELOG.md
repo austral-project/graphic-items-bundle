@@ -27,6 +27,7 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- Admin: the fieldset `devConfig` of the forms of the items and the categories is added by `FormMapper::addDevFieldset()` of form-bundle: always at the top of the form. Requires form-bundle with `FormMapper::addDevFieldset()`
 - **BREAKING** `ItemAdmin`: the name of the file (`pictoReelname`) and the alternative text (`pictoAlt`) of the picto are added to the modal of the editor of the file by entity-file-bundle (`#[UploadParameters(virtualNameField: 'pictoReelname', altField: 'pictoAlt')]` of `Item::$picto`) and shown in the modal of the upload field of design-bundle; the Admin no longer adds the modal `popup-editor-picto` nor these inputs. Requires entity-file-bundle with `UploadParameters::$altField`
 - **BREAKING** The protected helper methods are no longer static: `AbstractFilePictoSource::svgFiles()`, `svgPicto()` and `viewBox()`. A subclass that overrides one of them declares it without `static`.
 - Forms of the modules `config/graphic-item` and `config/graphic-item-category`: the key (`keyname`) is in the collapsed fieldset `devConfig` ("Developer configuration"), shown to a root user (`ROLE_ROOT`) only, as in domain-bundle; without key, it is filled with the name when it is saved.
@@ -59,6 +60,7 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Fixed
 
+- The callable given to `ItemCategoryRepository::selectAll()` is called directly, as in entity-bundle: a `static` closure or an invokable object is no longer ignored, and `$this` is the object that writes the closure.
 - The SVG of a custom picto is no longer inserted as it was uploaded: `<script>`, `<foreignObject>`, `<style>`, `<image>`, `<a>`, the `on*` attributes, the comments and `<title>` are removed.
 - The `keynameReal` of a custom picto is its keyname (it was `custom-picto-<keyname>`).
 - The 304 of the route `austral_graphic_items_icon` is a Symfony response (it ended the script with `exit`).
