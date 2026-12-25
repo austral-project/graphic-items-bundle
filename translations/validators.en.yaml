@@ -1,0 +1,6 @@
+# Messages of the constraints of graphic-items-bundle (domain validators).
+graphic-item:
+  keyname:
+    used:                                       'The key "{{ keyname }}" is already the one of another graphic item.'
+  picto:
+    svg_size:                                   'An SVG has at most {{ limit }} MB.'

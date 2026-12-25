@@ -47,7 +47,23 @@ php bin/console doctrine:migrations:diff
 php bin/console doctrine:migrations:migrate
 ```
 
-The JSON of the libraries (`/graphic-items/libraries/<library>.json`) need the role `ROLE_ADMIN_ACCESS`: cover them with a firewall that shares the security context of the admin (see [Pictos in the field of design-bundle](#pictos-in-the-field-of-design-bundle)). The bundle ships no script: the field and its selector are built with design-bundle.
+The JSON of the libraries (`/graphic-items/libraries/<library>.json`) need the role `ROLE_ADMIN_ACCESS` and are outside of the path of the admin: cover them with a firewall that shares the session of the admin (already there in a project of austral/skeleton). Without it, the selector shows only the pictos of design-bundle:
+
+```yaml
+# config/packages/security.yaml
+security:
+    firewalls:
+        austral_admin:
+            pattern: ^%austral_admin.path%
+            # ...
+        austral_graphic_items:
+            pattern: ^/graphic-items/libraries/
+            context: austral_admin      # the firewall of the admin (or its "context" when it has one): the same session
+            lazy: true
+            provider: austral_security_user
+```
+
+A firewall `main` that covers the whole site is enough too, with the same `context` as the firewall of the admin. The bundle ships no script: the field and its selector are built with design-bundle.
 
 ## Configuration
 
@@ -67,7 +83,7 @@ austral_graphic_items:
 - `extend_libraries_picto`: each library is a folder of SVG files (not its sub-folders); its pictos are named `<library>/<file without .svg>` (`my-icons/arrow`). A name contains only letters, digits, `_` and `-`, is kept as written, and cannot be `austral-picto`, `simple-icons` or `custom`.
 - `entities`: the classes of the application; the interfaces `ItemInterface` and `ItemCategoryInterface` are resolved to them.
 
-The rule of the uploads of the custom pictos is `graphic_items_picto` of entity-file-bundle (10M, JPEG, PNG, GIF and SVG): change it in `austral_entity_file.uploads.graphic_items_picto`.
+The rule of the uploads of the custom pictos is `graphic_items_picto` of entity-file-bundle (10M, JPEG, PNG, GIF and SVG): change it in `austral_entity_file.uploads.graphic_items_picto`. An SVG over 10 MB is refused by the form in every case: it would not be cleaned.
 
 ## Usage
 
@@ -80,7 +96,7 @@ The rule of the uploads of the custom pictos is `graphic_items_picto` of entity-
 | a library of `extend_libraries_picto` | `my-icons/arrow` | the folder of the library |
 | `custom` | `custom/<keyname>` | the custom pictos of the admin (an SVG or an image) |
 
-The lists of the files are kept in `cache.system`: clear the cache (`php bin/console cache:clear`) after adding a file. The custom pictos are read from the database, never cached.
+The lists of the files are kept in `cache.system`: clear the cache (`php bin/console cache:clear`) after adding or changing a file; the browsers then get the new lists by themselves. The custom pictos are read from the database, never cached.
 
 ### Twig
 
@@ -100,9 +116,9 @@ An SVG picto is rendered in the `Austral:Picto` component of design-bundle (`<sp
 | `titleRemove` | `true` | removes the `<title>` of the SVG |
 | `idReplace` | `true` | makes the ids of the SVG unique in the page |
 | `class` | `null` | other classes |
-| `alt` | `""` | alternative text of the `<img>` of a custom picto that is not an SVG |
+| `alt` | `null` | alternative text of the `<img>` of a custom picto that is not an SVG: `null` for the text written in the admin, `""` for a decorative picto |
 
-The SVG of a custom picto is cleaned before it is rendered (symfony/html-sanitizer, allowlist of SVG elements and attributes): scripts, styles, links, embedded images and `<title>` are removed.
+The SVG of a custom picto is cleaned before it is rendered (symfony/html-sanitizer, allowlist of SVG elements and attributes): scripts, `<style>`, links, embedded images and `<title>` are removed. An attribute `style` keeps only the properties that draw an SVG (`fill`, `stroke`, `opacity`, `font-*`…); a value with an escape or a comment of CSS, or with an external `url()`, is removed.
 
 ### PHP
 
@@ -140,13 +156,13 @@ The field is the form type `GraphicItemType`: its widget is the field of a picto
 <img src="{{ path('austral_graphic_items_icon', {keyname: 'austral-picto/cog'}) }}" alt="">
 ```
 
-The responses of `austral_graphic_items_icon` and `austral_graphic_items_icons` have `ETag` and `Last-Modified` (304 when the browser has the file) and `Access-Control-Allow-Origin: *`. The JSON of a library (`austral_graphic_items_library`, `GET` only) is private (`no-cache`), revalidated by its `ETag` (304), and needs the role `ROLE_ADMIN_ACCESS`; an unknown library gives a 404. The file of a picto is served with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` and `X-Content-Type-Options: nosniff`; an unknown picto gives a 404.
+The responses of `austral_graphic_items_icon` and `austral_graphic_items_icons` are kept by the browser and revalidated at each use (`no-cache`, `ETag`, 304 when nothing changed): a file replaced in the admin is seen at once. They have `Access-Control-Allow-Origin: *`. The JSON of a library (`austral_graphic_items_library`, `GET` only) is private (`no-cache`), revalidated by its `ETag` (304), and needs the role `ROLE_ADMIN_ACCESS`; an unknown library gives a 404. The file of a picto is served with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` and `X-Content-Type-Options: nosniff`; an unknown picto gives a 404.
 
 ### Pictos in the field of design-bundle
 
 The bundle feeds the field of a picto of design-bundle (`Austral:Form:Fields:Picto`) and `Austral:Picto`, nothing to configure:
 
-- **Selector.** The extension adds to `austral_design.picto.sources` the URL of the JSON of each library other than `austral-picto` (design-bundle has it): `/graphic-items/libraries/simple-icons.json`, `/graphic-items/libraries/<library>.json` for each library of `extend_libraries_picto`, `/graphic-items/libraries/custom.json`. The format is the one of `assets/svg/svg.json` of design-bundle: `{keyname, category, categoryEntitled, entitled, source | url}`; `source` is the SVG of the picto (the SVG of a custom picto is cleaned), `url` the route `austral_graphic_items_icon` of a custom picto that is not an SVG; the category of a custom picto is its category in the admin. The answers are private, revalidated by their `ETag` (304), a library of files is kept in `cache.system`. They need the role `ROLE_ADMIN_ACCESS`: the routes must be covered by a firewall that shares the security context of the admin (as `/thumbnail` and `/download` of entity-file-bundle); without it the access is refused. The URLs are those of the routes imported without prefix.
+- **Selector.** The extension adds to `austral_design.picto.sources` the URL of the JSON of each library other than `austral-picto` (design-bundle has it): `/graphic-items/libraries/simple-icons.json`, `/graphic-items/libraries/<library>.json` for each library of `extend_libraries_picto`, `/graphic-items/libraries/custom.json`. The format is the one of `assets/svg/svg.json` of design-bundle: `{keyname, category, categoryEntitled, entitled, source | url}`; `source` is the SVG of the picto (the SVG of a custom picto is cleaned), `url` the route `austral_graphic_items_icon` of a custom picto that is not an SVG; the category of a custom picto is its category in the admin. The answers are private, revalidated by their `ETag` (304), a library of files is kept in `cache.system`. They need the role `ROLE_ADMIN_ACCESS`: the routes must be covered by a firewall that shares the session of the admin (see [Installation](#installation)); without it the access is refused. The URLs are those of the routes imported without prefix.
 - **Preview and `Austral:Picto`.** `Picto\GraphicItemsPictoProvider` (tag `austral.design.picto_provider`) gives to `Austral:Picto` the pictos that are not its files: the SVG of `simple-icons/<slug>` (with the color of the brand), of the libraries and of the custom pictos (cleaned), an `<img>` for a custom picto that is not an SVG.
 
 ## Administration
@@ -159,7 +175,7 @@ With [austral/admin-bundle](https://github.com/austral-project/admin-bundle), th
 | Graphic Items Category (sortable) | `config/graphic-item-category` | `ROLE_CONFIG_GRAPHIC_ITEM_CATEGORY`, `_EDIT`… |
 | Graphic Items (custom pictos) | `config/graphic-item` | `ROLE_CONFIG_GRAPHIC_ITEM`, `_EDIT`… |
 
-`php bin/console austral:admin:roles` creates these roles. The key of a custom picto or of a category is in the collapsed fieldset "Developer configuration" (`devConfig`), shown to a root user (`ROLE_ROOT`) only, as in domain-bundle; without key, it gets its name as key when it is saved. The modules are changed or disabled in the configuration of admin-bundle:
+`php bin/console austral:admin:roles` creates these roles. The key of a custom picto or of a category is in the collapsed fieldset "Developer configuration" (`devConfig`), shown to a root user (`ROLE_ROOT`) only, as in domain-bundle; without key, it gets its name as key when it is saved. The key of a custom picto is unique: `-2`, `-3`… is added to the key made from the name and to the key of a copy, a key typed that another picto has is refused (two pictos that already had the same key keep it until one is changed). A category deleted keeps its pictos, without category. The modules are changed or disabled in the configuration of admin-bundle:
 
 ```yaml
 austral_admin:

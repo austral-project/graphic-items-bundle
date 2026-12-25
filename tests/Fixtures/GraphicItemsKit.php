@@ -35,6 +35,7 @@ use Doctrine\ORM\Events;
 use Doctrine\ORM\Mapping\Driver\AttributeDriver;
 use Doctrine\ORM\Tools\ResolveTargetEntityListener;
 use Doctrine\ORM\Tools\SchemaTool;
+use Gedmo\Sortable\SortableListener;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
@@ -107,6 +108,17 @@ final class GraphicItemsKit
     $this->categories = new ItemCategoryEntityManager($this->doctrine, $dispatcher, ItemCategory::class);
     $this->cache = new CountingCache();
     $this->mapping = new PictoFileMapping();
+  }
+
+  /**
+   * sortable
+   * The positions of the categories are given by the listener of Gedmo, as in an application (tools-bundle).
+   *
+   * @return void
+   */
+  public function sortable(): void
+  {
+    $this->doctrine->getEventManager()->addEventSubscriber(new SortableListener());
   }
 
   /**

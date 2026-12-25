@@ -116,6 +116,23 @@ final class GraphicItemTest extends TestCase
   }
 
   /**
+   * testTheAlternativeTextOfACustomPicto
+   * The one of the call, "" for a decorative picto, else the one written in the admin.
+   *
+   * @return void
+   */
+  public function testTheAlternativeTextOfACustomPicto(): void
+  {
+    $this->kit->item('Photo', 'photo', 'logo.png')->setPictoAlt('A whisk');
+    $this->kit->save();
+
+    self::assertSame('A whisk', $this->mount(['keyname' => 'custom/photo'])->alt);
+    self::assertSame('Other', $this->mount(['keyname' => 'custom/photo', 'alt' => 'Other'])->alt);
+    self::assertSame('', $this->mount(['keyname' => 'custom/photo', 'alt' => ''])->alt, 'Decorative.');
+    self::assertSame('', $this->mount(['keyname' => 'custom/logo'])->alt, 'Without text in the admin.');
+  }
+
+  /**
    * testTheSvgOfACustomPictoIsCleaned
    * A custom picto is uploaded in the admin: its SVG is never inserted as it is.
    *
@@ -220,7 +237,7 @@ final class GraphicItemTest extends TestCase
     self::assertTrue($data['titleRemove']);
     self::assertTrue($data['idReplace']);
     self::assertNull($data['class']);
-    self::assertSame('', $data['alt']);
+    self::assertNull($data['alt']);
     self::assertSame('x', $this->component()->preMount(['data-test' => 'x'])['data-test'], 'The other attributes are kept.');
   }
 

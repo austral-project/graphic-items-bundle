@@ -147,6 +147,7 @@ final class CustomPictoSource implements PictoSourceInterface, ResetInterface
         ->setCategory(self::NAME)
         ->setKeynameReal($item->getKeyname())
         ->setTitle($item->getName())
+        ->setAlt($item->getPictoAlt())
         ->setPath($path)
         ->setIsSVG(str_contains((string) AustralTools::mimeType($path), 'svg'));
       $this->pictos[$keyname] = $picto;

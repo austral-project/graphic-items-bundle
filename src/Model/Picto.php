@@ -17,7 +17,8 @@ namespace Austral\GraphicItemsBundle\Model;
  * Austral Picto.
  *
  * A picto of a source: its name <library>/<name> (keyname), its file (path) and its presentation. The content of the
- * file is read when the picto is rendered, never kept: the lists of the sources are cached as arrays (toArray()).
+ * file is read when the picto is rendered, never kept: the lists of the sources are cached as arrays (toArray()). The
+ * alternative text is the one of a custom picto, never cached: it is not in these arrays.
  *
  * @phpstan-type PictoArray array{keyname: ?string, category: ?string, keynameReal: ?string, title: ?string, hexa: ?string, path: ?string, isSVG: bool, viewBox: string}
  *
@@ -44,6 +45,11 @@ class Picto
    * @var string|null
    */
   protected ?string $title = null;
+
+  /**
+   * @var string|null
+   */
+  protected ?string $alt = null;
 
   /**
    * @var string|null
@@ -233,6 +239,30 @@ class Picto
   public function setTitle(?string $title): Picto
   {
     $this->title = $title;
+
+    return $this;
+  }
+
+  /**
+   * getAlt
+   *
+   * @return string|null
+   */
+  public function getAlt(): ?string
+  {
+    return $this->alt;
+  }
+
+  /**
+   * setAlt
+   *
+   * @param string|null $alt
+   *
+   * @return $this
+   */
+  public function setAlt(?string $alt): Picto
+  {
+    $this->alt = $alt;
 
     return $this;
   }

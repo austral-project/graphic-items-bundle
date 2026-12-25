@@ -30,7 +30,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * the libraries of extend_libraries_picto, custom. The category of a picto is its group (the library, or a category
  * of the custom pictos), categoryEntitled its label (translated, domain austral); source is the SVG of the picto
  * (GraphicItemSvg: a custom picto cleaned), url the route austral_graphic_items_icon for a custom picto that is not an
- * SVG. A library of files is kept in cache.system by locale, under a key that changes with the list of its files.
+ * SVG. A library of files is kept in cache.system by locale (cleared by cache:clear), with its version: a hash of its
+ * content.
  *
  * @phpstan-type LibraryPicto array{keyname: string, category: string, categoryEntitled: string, entitled: string, source?: string, url?: string}
  *
@@ -68,8 +69,9 @@ final readonly class PictoLibraries
 
   /**
    * getVersion
-   * The version of a library of files (its key of cache, with the locale), null for the custom pictos (read from the
-   * database) or an unknown library.
+   * The version of a library of files: a hash of its content (the pictos, their SVG, their labels in the locale),
+   * computed once then read from cache.system. Null for the custom pictos (read from the database) or an unknown
+   * library.
    *
    * @param string $name
    * @param string $locale
@@ -80,7 +82,14 @@ final readonly class PictoLibraries
   {
     $source = $this->getSource($name);
 
-    return $source instanceof AbstractFilePictoSource ? md5($source->getCacheKey().'|'.$locale) : null;
+    if (!$source instanceof AbstractFilePictoSource)
+    {
+      return null;
+    }
+    /** @var string $version */
+    $version = $this->cache->get($this->cacheKey($source, $locale).'.version', fn (): string => md5(serialize($this->pictos($source, $locale))));
+
+    return $version;
   }
 
   /**
@@ -98,15 +107,39 @@ final readonly class PictoLibraries
     {
       return null;
     }
-    $version = $this->getVersion($name, $locale);
-    if (null === $version)
-    {
-      return $this->build($source, $locale);
-    }
+
+    return $source instanceof AbstractFilePictoSource ? $this->pictos($source, $locale) : $this->build($source, $locale);
+  }
+
+  /**
+   * pictos
+   * The pictos of a library of files, built once then read from cache.system.
+   *
+   * @param AbstractFilePictoSource $source
+   * @param string                  $locale
+   *
+   * @return array<string, LibraryPicto>
+   */
+  private function pictos(AbstractFilePictoSource $source, string $locale): array
+  {
     /** @var array<string, LibraryPicto> $pictos */
-    $pictos = $this->cache->get('austral_graphic_items.library.'.$version, fn (): array => $this->build($source, $locale));
+    $pictos = $this->cache->get($this->cacheKey($source, $locale), fn (): array => $this->build($source, $locale));
 
     return $pictos;
+  }
+
+  /**
+   * cacheKey
+   * Key of a library of files in cache.system.
+   *
+   * @param AbstractFilePictoSource $source
+   * @param string                  $locale
+   *
+   * @return string
+   */
+  private function cacheKey(AbstractFilePictoSource $source, string $locale): string
+  {
+    return 'austral_graphic_items.library_json.'.md5($source->getCacheKey().'|'.$locale);
   }
 
   /**

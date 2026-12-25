@@ -147,7 +147,7 @@ The color of the brand of a Simple Icons icon is still `--color-default-picto` i
 
 ### SVG of the custom pictos cleaned when rendered
 
-The SVG file of a custom picto (uploaded in the admin) is no longer inserted as it is. It is cleaned by symfony/html-sanitizer with an allowlist: only the elements `svg`, `g`, `defs`, `symbol`, `use`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `text`, `tspan`, `linearGradient`, `radialGradient`, `stop`, `clipPath`, `mask`, `pattern`, `desc` and their presentation attributes (`fill`, `stroke`, `style`, `class`, `transform`…) are kept (`Sanitizer\SvgSanitizer::ELEMENTS` and `ATTRIBUTES`); `href`, `xlink:href` and `url()` only accept a `#id` fragment.
+The SVG file of a custom picto (uploaded in the admin) is no longer inserted as it is. It is cleaned by symfony/html-sanitizer with an allowlist: only the elements `svg`, `g`, `defs`, `symbol`, `use`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `text`, `tspan`, `linearGradient`, `radialGradient`, `stop`, `clipPath`, `mask`, `pattern`, `desc` and their presentation attributes (`fill`, `stroke`, `style`, `class`, `transform`…) are kept (`Sanitizer\SvgSanitizer::ELEMENTS` and `ATTRIBUTES`); `href`, `xlink:href` and `url()` only accept a `#id` fragment. An attribute `style` keeps only the properties that draw an SVG (`fill`, `stroke`, `opacity`, `font-*`…); a value with an escape (`\`) or a comment of CSS is removed.
 
 Everything else is removed, among others `<script>`, `<foreignObject>`, `<style>`, `<image>`, `<a>`, `<title>`, `<metadata>`, the filters, the markers, the animations, the `on*` attributes and the comments. `<title>` is removed even with `titleRemove` set to `false`.
 
@@ -209,7 +209,7 @@ grep -rl 'Austral\\GraphicItemsBundle\\' src/ config/ | xargs sed -i \
 | `getPictos(false)` (pictos by type: `austral-picto`, `simple-icon`, `<library>`, `custom-picto`) | `getPictos()`: the pictos of every source by keyname |
 | `getPictos(true)` (pictos by type and by category) | `getGroups()`: `list<PictoGroup>` (`key`, `label`, `translateLabel`, `pictos`) |
 | `getPicto(string $keyname)` | `getPicto(?string $keyname)`: `null` for `null` or a name without `/` |
-| `spriteSVG()` | unchanged; `getSpriteOutput()` returns the XML of the sprite from `cache.system`, `getSpriteCacheKey()` its key |
+| `spriteSVG()` | unchanged; `getSpriteOutput()` returns the XML of the sprite from `cache.system`, `getSpriteCacheKey()` its key, `getSpriteVersion()` its `ETag` |
 | constructor `(SimpleIcon, AustralPicto, ExtendLibrariesPicto, CustomPicto, Debug)` | `(iterable $sources, CustomPictoSource $customSource, Debug $debug, CacheInterface $cache)` |
 | | new: `getSources()`, the sources by name |
 
@@ -265,19 +265,20 @@ A file that is not valid XML is ignored.
 
 In 3.1, `FormListener` added to the form a popin `graphicItems` of admin-bundle and a button for each `GraphicItemField`. In 4.0, the field is the field of a picto of design-bundle (`Austral:Form:Fields:Picto`): a box that opens the selector of the pictos shared by the page (libraries, search, "Delete the picto"), built by design-bundle from its library `austral-picto` and the JSON of the libraries of the bundle (`/graphic-items/libraries/<library>.json`, added to `austral_design.picto.sources` by the bundle); the preview is rendered by `Austral:Picto` with the provider of the bundle (`GraphicItemsPictoProvider`). The bundle ships no script.
 
-The JSON of the libraries need the role `ROLE_ADMIN_ACCESS`: import the routes of the bundle without prefix and cover `/graphic-items/libraries/` with a firewall that shares the security context of the admin (as `/thumbnail` and `/download` of entity-file-bundle):
+The JSON of the libraries need the role `ROLE_ADMIN_ACCESS`: import the routes of the bundle without prefix and cover `/graphic-items/libraries/` with a firewall that shares the session of the admin:
 
 ```yaml
 # config/packages/security.yaml
 security:
     firewalls:
         austral_admin:
-            pattern:    ^%austral_admin.path%
-            context:    austral
+            pattern: ^%austral_admin.path%
             # ...
-        main:
-            pattern:    ^/              # covers /graphic-items/libraries/
-            context:    austral
+        austral_graphic_items:
+            pattern: ^/graphic-items/libraries/
+            context: austral_admin      # the firewall of the admin (or its "context" when it has one): the same session
+            lazy: true
+            provider: austral_security_user
 ```
 
 > **Warning:** an override of the popin `graphicItems` of 3.1 is no longer used.
@@ -443,10 +444,10 @@ The data of Simple Icons are read from `data/simple-icons.json` of simple-icons/
 
 ### Routes of the pictos: headers and cache
 
-- `austral_graphic_items_icon` (the file of a picto) adds `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` and `X-Content-Type-Options: nosniff`: a picto opened alone runs no script, and the browser never guesses its type. The headers of 3.1 (`Access-Control-Allow-Origin: *`, `Austral: Generate`, `Access-Control-Expose-Headers`), `Cache-Control: public, max-age=31536000, must-revalidate`, `ETag` and `Last-Modified` are kept, and a 304 is returned by Symfony (no more `exit`).
+- `austral_graphic_items_icon` (the file of a picto) adds `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` and `X-Content-Type-Options: nosniff`: a picto opened alone runs no script, and the browser never guesses its type. The headers of 3.1 (`Access-Control-Allow-Origin: *`, `Austral: Generate`, `Access-Control-Expose-Headers`), `ETag` and `Last-Modified` are kept, and a 304 is returned by Symfony (no more `exit`). `Cache-Control` is `public, no-cache` (one year in 3.1): the browser asks at each use whether the file changed, an image replaced in the admin is seen.
 - The `Content-Type` of a custom picto that is not an SVG is its real type (`image/png`…); it was `image/svg+xml` for every file.
 - An unknown picto gives a 404, a picto whose file is missing too.
-- `austral_graphic_items_icons` (the sprite, without the custom pictos): the XML is built once and kept in `cache.system`; the response has an `ETag`, checked before the sprite is read or built.
+- `austral_graphic_items_icons` (the sprite, without the custom pictos): the XML is built once and kept in `cache.system`; the response has an `ETag` (a hash of its content), checked before the sprite is read.
 
 ### Build of the administration
 

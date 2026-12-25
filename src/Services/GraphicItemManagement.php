@@ -145,7 +145,7 @@ class GraphicItemManagement
   /**
    * getSpriteCacheKey
    * Key of the sprite in cache.system, derived from the keys of the lists of the sources of files: it changes with
-   * them. Also the ETag of the sprite.
+   * their folders, not with their files (getSpriteVersion()).
    *
    * @return string
    */
@@ -172,6 +172,20 @@ class GraphicItemManagement
     $output = $this->cache->get($this->getSpriteCacheKey(), fn (): string => $this->spriteSVG()->output());
 
     return $output;
+  }
+
+  /**
+   * getSpriteVersion
+   * A hash of the XML of the sprite, computed once then read from cache.system: the ETag of the sprite.
+   *
+   * @return string
+   */
+  public function getSpriteVersion(): string
+  {
+    /** @var string $version */
+    $version = $this->cache->get($this->getSpriteCacheKey().'.version', fn (): string => md5($this->getSpriteOutput()));
+
+    return $version;
   }
 
   /**

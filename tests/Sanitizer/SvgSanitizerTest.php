@@ -91,6 +91,11 @@ final class SvgSanitizerTest extends TestCase
     yield 'url() hidden by a comment' => ['<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" style="fill: u/**/rl(https://evil.example/x)"/></svg>', ['evil.example', 'style']];
     yield 'expression() of a style' => ['<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" style="width: expression(alert(1))"/></svg>', ['expression', 'style']];
     yield '@import of a style' => ['<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" style="@import \'x.css\'"/></svg>', ['@import', 'style']];
+    yield 'url() hidden by an escape of a style' => ['<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" style="fill:u\\72l(https://evil.example/x)"/></svg>', ['evil.example', 'style']];
+    yield 'url() hidden by an escape of an attribute' => ['<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" fill="u\\72l(https://evil.example/x)"/></svg>', ['evil.example', 'fill']];
+    yield 'url() between the comments of two strings' => ['<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" style="font-family:\'/*\';mask:url(https://evil.example/x);marker:\'*/\'"/></svg>', ['evil.example', 'style']];
+    yield 'image-set() of a style' => ['<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" style="mask:image-set(\'https://evil.example/x\' 1x)"/></svg>', ['evil.example', 'style']];
+    yield 'style over the page' => ['<svg xmlns="http://www.w3.org/2000/svg" style="POSITION :fixed;inset:0;z-index:99999;margin:-9px;pointer-events:all;--x:1"><rect width="1"/></svg>', ['style', 'fixed', 'z-index']];
     yield 'link' => ['<svg xmlns="http://www.w3.org/2000/svg"><a href="https://evil.example"><rect width="1"/></a></svg>', ['<a', 'evil.example']];
     yield 'image' => ['<svg xmlns="http://www.w3.org/2000/svg"><image href="https://evil.example/x.png"/></svg>', ['<image', 'evil.example']];
     yield 'animation of a reference' => ['<svg xmlns="http://www.w3.org/2000/svg"><a><animate attributeName="href" to="javascript:alert(1)"/><rect width="1"/></a></svg>', ['<animate', 'javascript']];
@@ -150,6 +155,56 @@ final class SvgSanitizerTest extends TestCase
     $clean = $this->sanitizer->sanitize('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><linearGradient id="g"/><rect width="1"/></svg>');
 
     self::assertSame('<svg xmlns="http://www.w3.org/2000/svg" viewbox="0 0 10 10"><lineargradient id="g"></lineargradient><rect width="1"></rect></svg>', $clean);
+  }
+
+  /**
+   * drawingStyles
+   *
+   * @return iterable<string, array{string, string}> style written by a drawing software, then the one kept
+   */
+  public static function drawingStyles(): iterable
+  {
+    $illustrator = 'fill-rule:evenodd;clip-rule:evenodd;fill:#E30613;stroke:#1D1D1B;stroke-width:2;stroke-miterlimit:10';
+    yield 'Illustrator' => [$illustrator, $illustrator];
+    yield 'Illustrator, root' => ['enable-background:new 0 0 24 24;', 'enable-background:new 0 0 24 24'];
+    yield 'Figma, mask' => ['mask-type:luminance', 'mask-type:luminance'];
+    yield 'Figma, blend mode' => ['mix-blend-mode:multiply', 'mix-blend-mode:multiply'];
+    yield 'Inkscape' => [
+      'display:inline;opacity:1;fill:url(#g);fill-opacity:1;stroke:none;stroke-dasharray:none;paint-order:markers;font-family:sans-serif;-inkscape-font-specification:sans-serif',
+      'display:inline;opacity:1;fill:url(#g);fill-opacity:1;stroke:none;stroke-dasharray:none;paint-order:markers;font-family:sans-serif',
+    ];
+    yield 'with another property' => ['fill: red; position: fixed; stroke: blue', 'fill: red; stroke: blue'];
+  }
+
+  /**
+   * testTheStyleOfTheDrawingIsKept
+   *
+   * @param string $style
+   * @param string $kept
+   *
+   * @return void
+   */
+  #[DataProvider('drawingStyles')]
+  public function testTheStyleOfTheDrawingIsKept(string $style, string $kept): void
+  {
+    $clean = $this->sanitizer->sanitize("<svg xmlns=\"http://www.w3.org/2000/svg\"><g style=\"{$style}\"></g></svg>");
+
+    self::assertSame("<svg xmlns=\"http://www.w3.org/2000/svg\"><g style=\"{$kept}\"></g></svg>", $clean);
+  }
+
+  /**
+   * testATooLongSvgIsRefusedNotCut
+   *
+   * @return void
+   */
+  public function testATooLongSvgIsRefusedNotCut(): void
+  {
+    $start = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1"/>';
+    $longest = $start.str_repeat(' ', SvgSanitizer::MAX_LENGTH - \strlen($start) - 6).'</svg>';
+
+    self::assertStringContainsString('<rect', $this->sanitizer->sanitize($longest));
+    self::assertSame('', $this->sanitizer->sanitize(' '.$longest));
+    self::assertNull($this->sanitizer->sanitizeFile($this->file(' '.$longest)));
   }
 
   /**

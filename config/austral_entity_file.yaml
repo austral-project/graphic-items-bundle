@@ -1,11 +1,12 @@
 # Rule of the uploads of the custom pictos (Item::$picto), merged with the rules of the application by
 # entity-file-bundle (EntityFileCompiler): the application changes it in austral_entity_file.uploads.graphic_items_picto.
+# The maximum size is not over the longest SVG cleaned (SvgSanitizer::MAX_LENGTH).
 parameters:
 
   austral_entity_file.uploads.graphic_items_bundle:
     graphic_items_picto:
       size:
-        max: "100M"
+        max: "10M"
       mimeTypes:
         - 'image/jpg'
         - 'image/jpeg'

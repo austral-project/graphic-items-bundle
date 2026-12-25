@@ -56,6 +56,7 @@ use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Validator\Constraints\File;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\UX\TwigComponent\ComponentRendererInterface;
 
@@ -321,7 +322,8 @@ final class ContainerTest extends TestCase
     $uploads = self::loadExtension()->getParameter('austral_entity_file.uploads.graphic_items_bundle');
 
     self::assertIsArray($uploads);
-    self::assertSame('100M', $uploads['graphic_items_picto']['size']['max']);
+    self::assertSame('10M', $uploads['graphic_items_picto']['size']['max']);
+    self::assertLessThanOrEqual(SvgSanitizer::MAX_LENGTH, new File(maxSize: '10M')->maxSize, 'An SVG accepted is never over the longest one cleaned.');
     self::assertSame(['image/jpg', 'image/jpeg', 'image/png', 'image/gif', 'image/svg', 'image/svg+xml'], $uploads['graphic_items_picto']['mimeTypes']);
   }
 

@@ -342,7 +342,7 @@ final class RenderTest extends KernelTestCase
     $etag = (string) $kernel->handle(Request::create('/graphic-items/icons.svg'))->getEtag();
     $management = self::getContainer()->get('austral.graphic_items.management');
     self::assertInstanceOf(GraphicItemManagement::class, $management);
-    self::assertSame('"'.md5($management->getSpriteCacheKey()).'"', $etag);
+    self::assertSame('"'.$management->getSpriteVersion().'"', $etag);
 
     $response = $kernel->handle(Request::create('/graphic-items/icons.svg', server: ['HTTP_IF_NONE_MATCH' => $etag]));
 

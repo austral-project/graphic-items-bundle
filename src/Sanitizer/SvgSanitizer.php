@@ -27,7 +27,7 @@ use Symfony\Contracts\Cache\CacheInterface;
  *
  * The SVG is parsed as HTML (inline SVG): the names of the elements and of the attributes are written in lower case
  * (viewbox, lineargradient), which the HTML parser of the browsers turns back into SVG names. The <title> and the
- * comments are removed.
+ * comments are removed. An SVG longer than MAX_LENGTH is refused, never cut.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -56,7 +56,8 @@ final class SvgSanitizer
   ];
 
   /**
-   * Longest SVG read, the maximum size of the uploads of the custom pictos (10M, austral_entity_file.yaml).
+   * Longest SVG cleaned, in bytes: not under the maximum size of the uploads of the custom pictos (10M,
+   * austral_entity_file.yaml). ItemAdmin refuses a longer SVG when the project allows bigger files.
    */
   public const int MAX_LENGTH = 10 * 1024 * 1024;
 
@@ -80,16 +81,17 @@ final class SvgSanitizer
    *
    * @param string $path
    *
-   * @return string|null null when the file cannot be read or has no SVG once cleaned
+   * @return string|null null when the file cannot be read, is longer than MAX_LENGTH or has no SVG once cleaned
    */
   public function sanitizeFile(string $path): ?string
   {
     $modified = is_file($path) ? filemtime($path) : false;
-    if (false === $modified)
+    $size = false !== $modified ? filesize($path) : false;
+    if (false === $size || $size > self::MAX_LENGTH)
     {
       return null;
     }
-    $key = 'austral_graphic_items.svg.'.md5($path.'|'.$modified.'|'.filesize($path));
+    $key = 'austral_graphic_items.svg.'.md5($path.'|'.$modified.'|'.$size);
     /** @var string $svg */
     $svg = $this->cache->get($key, function () use ($path): string {
       $content = file_get_contents($path);
@@ -105,11 +107,12 @@ final class SvgSanitizer
    *
    * @param string $svg
    *
-   * @return string The SVG cleaned, "" when nothing is kept
+   * @return string The SVG cleaned, "" when nothing is kept or when it is longer than MAX_LENGTH
    */
   public function sanitize(string $svg): string
   {
-    return trim($this->sanitizer()->sanitize($svg));
+    // symfony/html-sanitizer would cut it
+    return \strlen($svg) <= self::MAX_LENGTH ? trim($this->sanitizer()->sanitize($svg)) : '';
   }
 
   /**

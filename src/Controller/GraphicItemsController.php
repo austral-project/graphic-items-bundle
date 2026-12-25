@@ -24,7 +24,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *
  * Routes austral_graphic_items_icon (/graphic-items/icons/{keyname}.svg, the file of a picto, the custom pictos
  * included) and austral_graphic_items_icons (/graphic-items/icons.svg, the sprite of the pictos of files). The
- * responses can be read from any origin and are cached by the browsers (ETag, Last-Modified).
+ * responses can be read from any origin and are kept by the browsers, which ask again at each use whether they changed
+ * (no-cache, ETag): the URL of a picto stays the same when its file is replaced.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -80,10 +81,9 @@ final class GraphicItemsController
 
     $response = new Response('', Response::HTTP_OK, self::HEADERS + self::FILE_HEADERS);
     $response->setPublic();
-    $response->setMaxAge(31536000);
-    $response->headers->addCacheControlDirective('must-revalidate');
+    $response->headers->addCacheControlDirective('no-cache');
     $response->setLastModified(new \DateTimeImmutable('@'.$lastModified));
-    $response->setEtag(md5((string) $lastModified), true);
+    $response->setEtag(md5(basename($path).'|'.$lastModified.'|'.filesize($path)), true);
     if ($response->isNotModified($request))
     {
       return $response;
@@ -99,8 +99,8 @@ final class GraphicItemsController
 
   /**
    * icons
-   * The sprite of the pictos of files (not the custom pictos): its ETag is the key of its cache, checked before the
-   * sprite is read or built (304 when the browser has it).
+   * The sprite of the pictos of files (not the custom pictos): its ETag is a hash of its content, kept in
+   * cache.system and checked before the sprite is read (304 when the browser has it).
    *
    * @param Request $request
    *
@@ -110,7 +110,8 @@ final class GraphicItemsController
   {
     $response = new Response('', Response::HTTP_OK, self::HEADERS);
     $response->setPublic();
-    $response->setEtag(md5($this->graphicItemManagement->getSpriteCacheKey()));
+    $response->headers->addCacheControlDirective('no-cache');
+    $response->setEtag($this->graphicItemManagement->getSpriteVersion());
     if ($response->isNotModified($request))
     {
       return $response;

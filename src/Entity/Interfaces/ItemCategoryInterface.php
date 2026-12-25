@@ -91,12 +91,12 @@ interface ItemCategoryInterface
   public function setItems(Collection $items): ItemCategoryInterface;
 
   /**
-   * @return int<1, max>
+   * @return int
    */
   public function getPosition(): int;
 
   /**
-   * @param int<1, max> $position
+   * @param int $position -1 for the last position
    *
    * @return $this
    */

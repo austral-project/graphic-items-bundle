@@ -69,9 +69,10 @@ final class GraphicItem
   public ?string $class = null;
 
   /**
-   * @var string alternative text of the img of a custom picto that is not an SVG
+   * @var string|null alternative text of the img of a custom picto that is not an SVG: null for the one written in the
+   *                  admin, "" for a decorative picto
    */
-  public string $alt = '';
+  public ?string $alt = null;
 
   /**
    * @var string|null the SVG of the picto, computed (not a prop)
@@ -159,8 +160,8 @@ final class GraphicItem
       ->setAllowedTypes('idReplace', ['bool']);
     $resolver->setDefault('class', null)
       ->setAllowedTypes('class', ['null', 'string']);
-    $resolver->setDefault('alt', '')
-      ->setAllowedTypes('alt', ['string']);
+    $resolver->setDefault('alt', null)
+      ->setAllowedTypes('alt', ['null', 'string']);
 
     return $resolver->resolve($data) + $data;
   }
@@ -189,6 +190,7 @@ final class GraphicItem
     else
     {
       $this->src = $this->urlGenerator->generate('austral_graphic_items_icon', ['keyname' => $picto->getKeyname()]);
+      $this->alt ??= $picto->getAlt() ?? '';
     }
 
     return $data;

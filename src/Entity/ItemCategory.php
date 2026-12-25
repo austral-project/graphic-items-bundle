@@ -26,7 +26,8 @@ use Ramsey\Uuid\Uuid;
 /**
  * Austral ItemCategory Entity.
  *
- * A category of the custom pictos, sorted by its position (Gedmo Sortable, module sortable of the admin).
+ * A category of the custom pictos, sorted by its position (Gedmo Sortable, module sortable of the admin). Its items are
+ * kept without category when it is deleted (ItemCategoryEntityManager::delete(), ON DELETE SET NULL).
  *
  * @template T of object
  *
@@ -51,7 +52,7 @@ abstract class ItemCategory extends Entity implements ItemCategoryInterface
   /**
    * @var Collection<int, ItemInterface>
    */
-  #[ORM\OneToMany(targetEntity: ItemInterface::class, mappedBy: 'category', cascade: ['persist', 'remove'])]
+  #[ORM\OneToMany(targetEntity: ItemInterface::class, mappedBy: 'category', cascade: ['persist'])]
   protected Collection $items;
 
   /**
@@ -67,11 +68,13 @@ abstract class ItemCategory extends Entity implements ItemCategoryInterface
   protected ?string $keyname = null;
 
   /**
-   * @var int<1, max>
+   * -1: the last position, given by SortablePosition when the category is inserted.
+   *
+   * @var int
    */
   #[Gedmo\SortablePosition]
   #[ORM\Column(name: 'position', type: 'integer', nullable: false, options: ['default' => 1])]
-  protected int $position = 1;
+  protected int $position = -1;
 
   /**
    * ItemCategory constructor

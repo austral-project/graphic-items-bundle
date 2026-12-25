@@ -14,7 +14,10 @@ declare(strict_types=1);
 namespace Austral\GraphicItemsBundle\Tests\Controller;
 
 use Austral\GraphicItemsBundle\Controller\GraphicItemsController;
+use Austral\GraphicItemsBundle\Services\GraphicItemManagement;
 use Austral\GraphicItemsBundle\Tests\Fixtures\GraphicItemsKit;
+use Austral\GraphicItemsBundle\Tests\Fixtures\TemporaryFolder;
+use Austral\ToolsBundle\Services\Debug;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\FileLocator;
@@ -68,10 +71,10 @@ final class GraphicItemsControllerTest extends TestCase
     self::assertSame('Generate', $response->headers->get('Austral'));
     self::assertSame('Content-Type, Content-Range, Content-Disposition, Content-Description, Content-Length, Cache-Control', $response->headers->get('Access-Control-Expose-Headers'));
     self::assertTrue($response->headers->hasCacheControlDirective('public'));
-    self::assertSame('31536000', (string) $response->headers->getCacheControlDirective('max-age'));
-    self::assertTrue($response->headers->hasCacheControlDirective('must-revalidate'));
+    self::assertTrue($response->headers->hasCacheControlDirective('no-cache'), 'Asked again at each use: a file replaced is seen.');
+    self::assertFalse($response->headers->hasCacheControlDirective('max-age'));
     self::assertSame(filemtime(self::COG), $response->getLastModified()?->getTimestamp());
-    self::assertSame('W/"'.md5((string) filemtime(self::COG)).'"', $response->getEtag());
+    self::assertSame('W/"'.md5('cog.svg|'.filemtime(self::COG).'|'.filesize(self::COG)).'"', $response->getEtag());
   }
 
   /**
@@ -195,7 +198,8 @@ final class GraphicItemsControllerTest extends TestCase
     self::assertSame((string) \strlen($content), $response->headers->get('Content-Length'));
     self::assertStringContainsString('id="austral-picto/cog"', $content);
     self::assertStringNotContainsString('custom/', $content, 'Without the custom pictos.');
-    self::assertSame('"'.md5($this->kit->management()->getSpriteCacheKey()).'"', $response->getEtag(), 'The ETag is the key of the cache of the sprite.');
+    self::assertTrue($response->headers->hasCacheControlDirective('no-cache'));
+    self::assertSame('"'.md5($content).'"', $response->getEtag(), 'The ETag is a hash of the content.');
 
     $request = new Request();
     $request->headers->set('If-None-Match', (string) $response->getEtag());
@@ -205,22 +209,87 @@ final class GraphicItemsControllerTest extends TestCase
   }
 
   /**
+   * testAFileReplacedIsSentAgain
+   * A file replaced at the same URL, by another one of the same time of modification (a deployment, a copy).
+   *
+   * @return void
+   */
+  public function testAFileReplacedIsSentAgain(): void
+  {
+    $folder = new TemporaryFolder();
+    try
+    {
+      $path = $folder->file('photo.svg');
+      touch($path, 1700000000);
+      $controller = $this->libraryController($folder);
+      $request = new Request();
+      $request->headers->set('If-None-Match', (string) $controller->icon(new Request(), 'my-icons/photo')->getEtag());
+      self::assertSame(Response::HTTP_NOT_MODIFIED, $controller->icon($request, 'my-icons/photo')->getStatusCode());
+
+      $folder->file('photo.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"><path d="M0 0"/></svg>');
+      touch($path, 1700000000);
+      clearstatcache();
+
+      $response = $controller->icon($request, 'my-icons/photo');
+      self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+      self::assertStringContainsString('0 0 2 2', (string) $response->getContent());
+    }
+    finally
+    {
+      $folder->remove();
+    }
+  }
+
+  /**
+   * testTheEtagOfTheSpriteChangesWithTheFiles
+   * A picto added then cache:clear: the browser that has the former sprite gets the new one.
+   *
+   * @return void
+   */
+  public function testTheEtagOfTheSpriteChangesWithTheFiles(): void
+  {
+    $folder = new TemporaryFolder();
+    try
+    {
+      $folder->file('first.svg');
+      $etag = (string) $this->libraryController($folder)->icons(new Request())->getEtag();
+      $request = new Request();
+      $request->headers->set('If-None-Match', $etag);
+
+      $this->kit->cache->clear();
+      self::assertSame(Response::HTTP_NOT_MODIFIED, $this->libraryController($folder)->icons($request)->getStatusCode(), 'The same files after cache:clear.');
+
+      $folder->file('second.svg');
+      $this->kit->cache->clear();
+      $response = $this->libraryController($folder)->icons($request);
+      self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+      self::assertStringContainsString('id="my-icons/second"', (string) $response->getContent());
+    }
+    finally
+    {
+      $folder->remove();
+    }
+  }
+
+  /**
    * testTheSpriteIsNotBuiltWhenTheBrowserHasIt
-   * The ETag is checked before the sprite is read or built: neither the sprite nor the lists of the sources.
+   * The ETag is checked before the sprite is read: only its version is read from the cache.
    *
    * @return void
    */
   public function testTheSpriteIsNotBuiltWhenTheBrowserHasIt(): void
   {
     $request = new Request();
-    $request->headers->set('If-None-Match', '"'.md5($this->kit->management()->getSpriteCacheKey()).'"');
+    $request->headers->set('If-None-Match', (string) $this->controller->icons(new Request())->getEtag());
+    $this->kit->cache->keys = [];
+    $computed = $this->kit->cache->computed;
 
-    $response = $this->controller->icons($request);
+    $response = new GraphicItemsController($this->kit->management())->icons($request);
 
     self::assertSame(Response::HTTP_NOT_MODIFIED, $response->getStatusCode());
     self::assertSame('', $response->getContent());
-    self::assertSame([], $this->kit->cache->keys, 'Nothing is read from the cache.');
-    self::assertSame(0, $this->kit->cache->computed, 'Nothing is built.');
+    self::assertSame([$this->kit->management()->getSpriteCacheKey().'.version'], $this->kit->cache->keys, 'Neither the sprite nor the lists of the sources.');
+    self::assertSame($computed, $this->kit->cache->computed, 'Nothing is built.');
   }
 
   /**
@@ -245,7 +314,7 @@ final class GraphicItemsControllerTest extends TestCase
   public function testAnOldEtagGivesTheSprite(): void
   {
     $request = new Request();
-    $request->headers->set('If-None-Match', '"'.md5((string) $this->controller->icons(new Request())->getContent()).'"');
+    $request->headers->set('If-None-Match', '"'.md5($this->kit->management()->getSpriteCacheKey()).'"');
 
     self::assertSame(Response::HTTP_OK, $this->controller->icons($request)->getStatusCode());
   }
@@ -338,6 +407,19 @@ final class GraphicItemsControllerTest extends TestCase
         self::addToAssertionCount(1);
       }
     }
+  }
+
+  /**
+   * libraryController
+   * The controller on a library "my-icons" of a temporary folder, as in a new request.
+   *
+   * @param TemporaryFolder $folder
+   *
+   * @return GraphicItemsController
+   */
+  private function libraryController(TemporaryFolder $folder): GraphicItemsController
+  {
+    return new GraphicItemsController(new GraphicItemManagement([$this->kit->librarySource('my-icons', $folder->path)], $this->kit->customSource(), new Debug(), $this->kit->cache));
   }
 
   private static function routes(): RouteCollection

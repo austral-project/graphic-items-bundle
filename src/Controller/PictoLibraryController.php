@@ -29,8 +29,7 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  * URLs are added to austral_design.picto.sources by the extension). The selector is a field of the admin: the route
  * needs the role of the access to the admin (ROLE_ADMIN_ACCESS), so it must be covered by a firewall that shares the
  * security context of the admin (as the routes of entity-file-bundle). The answer is private, revalidated by its ETag
- * (304 when the browser has it): the key of the list of the files for a library of files, the content for the custom
- * pictos.
+ * (304 when the browser has it), a hash of its content.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */

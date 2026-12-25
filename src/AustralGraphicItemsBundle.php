@@ -18,8 +18,8 @@ use Symfony\Component\HttpKernel\Bundle\Bundle;
 /**
  * Austral GraphicItems Bundle.
  *
- * Its resources follow the structure recommended by Symfony, at the root of the package: config/, templates/,
- * translations/ and assets/ (scripts of the selector of the admin, built by the project with encore.mjs).
+ * Its resources follow the structure recommended by Symfony, at the root of the package: config/, templates/ and
+ * translations/. The bundle ships no script: the selector of the pictos is the one of design-bundle.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -30,7 +30,7 @@ class AustralGraphicItemsBundle extends Bundle
    */
   public function getPath(): string
   {
-    // Modern structure: config/, templates/, translations/ and assets/ are at the root of the bundle
+    // Modern structure: config/, templates/ and translations/ are at the root of the bundle
     return \dirname(__DIR__);
   }
 }

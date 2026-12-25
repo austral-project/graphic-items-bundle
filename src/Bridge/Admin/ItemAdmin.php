@@ -18,23 +18,30 @@ use Austral\AdminBundle\Event\AdminEvents;
 use Austral\AdminBundle\Event\FormAdminEvent;
 use Austral\AdminBundle\Event\ListAdminEvent;
 use Austral\AdminBundle\Event\QueryAdminEvent;
+use Austral\Contracts\Entity\EntityInterface;
 use Austral\FormBundle\Field\EntityField;
 use Austral\FormBundle\Field\TextField;
 use Austral\FormBundle\Field\UploadField;
 use Austral\FormBundle\Layout\Fieldset;
 use Austral\GraphicItemsBundle\Bridge\List\GraphicItemColumn;
 use Austral\GraphicItemsBundle\Entity\Interfaces\ItemInterface;
+use Austral\GraphicItemsBundle\EntityManager\ItemEntityManager;
+use Austral\GraphicItemsBundle\Sanitizer\SvgSanitizer;
 use Austral\GraphicItemsBundle\Source\CustomPictoSource;
 use Austral\ListBundle\Column\DateColumn;
 use Austral\ListBundle\Column\ValueColumn;
+use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Validator\Constraints\Callback;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
  * Austral Item Admin.
  *
  * Module config/graphic-item: the custom pictos, by position of their category then by name. An item without key
- * gets its name as key when it is saved; it is named custom/<keyname>. The key is shown to a root user only, in the
- * fieldset devConfig (as in domain-bundle).
+ * gets its name as key when it is saved, followed by "-2", "-3"... when another item has it; it is named
+ * custom/<keyname>. The key is shown to a root user only, in the fieldset devConfig (as in domain-bundle): a key typed
+ * that another item has is refused.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -97,9 +104,17 @@ class ItemAdmin extends Admin
   {
     $mapper = $event->getMapper();
     $isRoot = $this->isRoot();
+    $item = $event->getObject();
+    // The key before the form: the items that already have the same key are still saved, until their key is changed
+    $keyname = $item instanceof ItemInterface ? $item->getKeyname() : null;
     $mapper->addDevFieldset()
       ->setVisible($isRoot)
-      ->add(TextField::create('keyname', ['visible' => $isRoot, 'auto_constraints' => false, 'form_options' => ['empty_data' => '']]));
+      ->add(TextField::create('keyname', [
+        'visible' => $isRoot,
+        'auto_constraints' => false,
+        'form_options' => ['empty_data' => ''],
+        'constraints' => [new Callback(fn (mixed $value, ExecutionContextInterface $context) => $this->validateKeyname($context, $event, $keyname))],
+      ]));
 
     $mapper->addFieldset('right', false, Fieldset::POSITION_RIGHT)
       ->add(EntityField::create('category', $this->itemCategoryClass));
@@ -108,12 +123,12 @@ class ItemAdmin extends Admin
       ->add(TextField::create('name'))
       // entity-file-bundle adds the modal of the editor of the file, with the name of the file (pictoReelname) and
       // its alternative text (pictoAlt): virtualNameField and altField of Item::$picto
-      ->add(UploadField::create('picto'));
+      ->add(UploadField::create('picto', ['constraints' => [new Callback($this->validateSvgSize(...))]]));
   }
 
   /**
    * formSaveBefore
-   * An item without key gets its name as key (Item::setKeyname() turns it into a key).
+   * An item without key gets its name as key (Item::setKeyname() turns it into a key), or the first free one.
    *
    * @param FormAdminEvent $event
    *
@@ -122,9 +137,58 @@ class ItemAdmin extends Admin
   protected function formSaveBefore(FormAdminEvent $event): void
   {
     $item = $event->getObject();
-    if ($item instanceof ItemInterface && !$item->getKeyname())
+    if (!$item instanceof ItemInterface || $item->getKeyname())
     {
-      $item->setKeyname($item->getName());
+      return;
+    }
+    $keyname = $item->setKeyname($item->getName())->getKeyname();
+    $items = $event->getModule()->getEntityManager();
+    if ($items instanceof ItemEntityManager && $item instanceof EntityInterface && $keyname)
+    {
+      $item->setKeyname($items->freeKeyname($keyname, $item->getId()));
+    }
+  }
+
+  /**
+   * validateKeyname
+   * A key belongs to one item: the form is mapped before the validation, the item has the key typed. Without key, the
+   * item gets a free one when it is saved.
+   *
+   * @param ExecutionContextInterface $context
+   * @param FormAdminEvent            $event
+   * @param string|null               $keyname the key of the item before the form
+   *
+   * @return void
+   */
+  private function validateKeyname(ExecutionContextInterface $context, FormAdminEvent $event, ?string $keyname): void
+  {
+    $item = $event->getObject();
+    if (!$item instanceof ItemInterface || !$item->getKeyname() || $item->getKeyname() === $keyname)
+    {
+      return;
+    }
+    $items = $event->getModule()->getEntityManager();
+    if ($items instanceof ItemEntityManager && $item instanceof EntityInterface && $items->isKeynameUsed($item->getKeyname(), $item->getId()))
+    {
+      $context->buildViolation('graphic-item.keyname.used')->setParameter('{{ keyname }}', $item->getKeyname())->addViolation();
+    }
+  }
+
+  /**
+   * validateSvgSize
+   * An SVG longer than the ones SvgSanitizer cleans would never be shown, whatever the maximum size of the uploads of
+   * the project.
+   *
+   * @param mixed                     $file
+   * @param ExecutionContextInterface $context
+   *
+   * @return void
+   */
+  private function validateSvgSize(mixed $file, ExecutionContextInterface $context): void
+  {
+    if ($file instanceof File && $file->getSize() > SvgSanitizer::MAX_LENGTH && str_contains((string) $file->getMimeType(), 'svg'))
+    {
+      $context->buildViolation('graphic-item.picto.svg_size')->setParameter('{{ limit }}', (string) intdiv(SvgSanitizer::MAX_LENGTH, 1024 * 1024))->addViolation();
     }
   }
 
