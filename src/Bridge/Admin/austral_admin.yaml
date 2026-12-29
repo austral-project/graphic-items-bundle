@@ -18,7 +18,7 @@ austral_admin:
       route:                      config
       translate:                  female_c
       navigation:
-        position:                 500
+        position:                 220
       children:
         item_category:
           name:                   Graphic Items Category

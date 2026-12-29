@@ -30,6 +30,7 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- Navigation of the admin: the position of the module configuration is 220 (500 before), the same as in website-bundle
 - **BREAKING** Files of the pictos (`austral_graphic_items_icon`) and sprite: `Cache-Control: public, no-cache`, revalidated by their `ETag` at each use, instead of one year without a new request: an image replaced in the admin is seen.
 - **BREAKING** Prop `alt` of `Austral:GraphicItem`: `null` by default (`""` before), the alternative text written in the admin is then used; give `alt=""` for a decorative picto.
 - **BREAKING** A category of custom pictos deleted keeps its pictos, without category (`cascade: ['remove']` removed from `ItemCategory::$items`, `ItemCategoryEntityManager::delete()`): they were deleted with it. No change of the database.
